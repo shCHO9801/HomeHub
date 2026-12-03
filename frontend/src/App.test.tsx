@@ -516,7 +516,7 @@ describe('App 서버 모니터링 이력', () => {
         return jsonResponse(serverStatus)
       })
 
-    renderApp()
+    renderApp('/server')
 
     expect(
       await screen.findByRole('img', {
@@ -557,7 +557,7 @@ describe('App 서버 모니터링 이력', () => {
       },
     )
 
-    renderApp()
+    renderApp('/server')
 
     expect(
       await screen.findByText(
