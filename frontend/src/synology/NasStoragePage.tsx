@@ -136,6 +136,35 @@ function NasStoragePage() {
                 </button>
             </header>
 
+            {storage.system && (
+                <dl className="mt-6 grid gap-3 sm:grid-cols-3">
+                    <div className="rounded-xl border border-slate-200 bg-white p-4">
+                        <dt className="text-sm text-slate-500">CPU 사용률</dt>
+                        <dd className="mt-1 text-xl font-semibold">
+                            {storage.system.cpuUsagePercent == null
+                                ? '—'
+                                : `${storage.system.cpuUsagePercent}%`}
+                        </dd>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-white p-4">
+                        <dt className="text-sm text-slate-500">메모리 사용률</dt>
+                        <dd className="mt-1 text-xl font-semibold">
+                            {storage.system.memoryUsagePercent == null
+                                ? '—'
+                                : `${storage.system.memoryUsagePercent}%`}
+                        </dd>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-white p-4">
+                        <dt className="text-sm text-slate-500">시스템 온도</dt>
+                        <dd className="mt-1 text-xl font-semibold">
+                            {storage.system.temperatureCelsius == null
+                                ? '—'
+                                : `${storage.system.temperatureCelsius}°C`}
+                        </dd>
+                    </div>
+                </dl>
+            )}
+
             {storage.volumes.length > 0 ? (
                 <div className="mt-6 grid gap-4 lg:grid-cols-2">
                     {storage.volumes.map((volume) => {

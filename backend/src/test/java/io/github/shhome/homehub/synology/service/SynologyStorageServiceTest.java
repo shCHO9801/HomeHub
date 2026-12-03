@@ -3,6 +3,7 @@ package io.github.shhome.homehub.synology.service;
 import io.github.shhome.homehub.synology.client.SynologySnmpClient;
 import io.github.shhome.homehub.synology.client.dto.SnmpStorageItemData;
 import io.github.shhome.homehub.synology.client.dto.SnmpVolumeData;
+import io.github.shhome.homehub.synology.client.dto.SnmpSystemData;
 import io.github.shhome.homehub.synology.client.dto.SynologySnmpSnapshot;
 import io.github.shhome.homehub.synology.config.SynologySnmpProperties;
 import io.github.shhome.homehub.synology.dto.SynologyStorageResponse;
@@ -42,6 +43,7 @@ class SynologyStorageServiceTest {
     @Test
     @DisplayName("SNMP 응답을 볼륨 사용량과 저장소 상태로 변환한다")
     void convertsSnmpSnapshotToStorageResponse() {
+        stubSystemData();
         when(synologySnmpClient.getSnapshot())
                 .thenReturn(snapshot());
 
@@ -56,6 +58,10 @@ class SynologyStorageServiceTest {
         assertEquals(AVAILABLE, response.status());
         assertFalse(response.stale());
         assertNotNull(response.collectedAt());
+        assertNotNull(response.system());
+        assertEquals(0, response.system().cpuUsagePercent());
+        assertEquals(44, response.system().memoryUsagePercent());
+        assertEquals(32, response.system().temperatureCelsius());
 
         var volume = response.volumes().getFirst();
         assertEquals("Volume 1", volume.name());
@@ -91,11 +97,13 @@ class SynologyStorageServiceTest {
         assertTrue(response.volumes().isEmpty());
         assertTrue(response.storageItems().isEmpty());
         assertNull(response.collectedAt());
+        assertNull(response.system());
     }
 
     @Test
     @DisplayName("최근 수집이 실패하면 마지막 성공 데이터를 stale 상태로 반환한다")
     void returnsLastSuccessfulResponseAsStaleWhenRefreshFails() {
+        stubSystemData();
         when(synologySnmpClient.getSnapshot())
                 .thenReturn(snapshot())
                 .thenThrow(new IllegalStateException("timeout"));
@@ -112,6 +120,8 @@ class SynologyStorageServiceTest {
 
         assertEquals(UNAVAILABLE, failed.status());
         assertTrue(failed.stale());
+        assertNotNull(failed.system());
+        assertEquals(successful.system(), failed.system());
         assertEquals(successful.volumes(), failed.volumes());
         assertEquals(
                 successful.storageItems(),
@@ -126,6 +136,7 @@ class SynologyStorageServiceTest {
     @Test
     @DisplayName("캐시 유효 시간에는 SNMP를 다시 조회하지 않는다")
     void reusesResponseWhileCacheIsValid() {
+        stubSystemData();
         when(synologySnmpClient.getSnapshot())
                 .thenReturn(snapshot());
 
@@ -141,6 +152,12 @@ class SynologyStorageServiceTest {
 
         assertSame(first, second);
         verify(synologySnmpClient).getSnapshot();
+        verify(synologySnmpClient).getSystemData();
+    }
+
+    private void stubSystemData() {
+        when(synologySnmpClient.getSystemData())
+                .thenReturn(new SnmpSystemData(0, 44, 32));
     }
 
     private SynologyStorageService service(

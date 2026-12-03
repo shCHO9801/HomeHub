@@ -57,8 +57,16 @@ public class SynologyStorageService {
             SynologySnmpSnapshot snapshot =
                     synologySnmpClient.get().getSnapshot();
 
-            SynologyStorageResponse response =
-                    availableResponse(snapshot);
+            var system = synologySnmpClient.get().getSystemData();
+
+            SynologyStorageResponse response = availableResponse(
+                    snapshot,
+                    new SynologyStorageResponse.SystemMetrics(
+                            system.cpuUsagePercent(),
+                            system.memoryUsagePercent(),
+                            system.temperatureCelsius()
+                    )
+            );
 
             lastSuccessfulResponse = response;
 
@@ -75,7 +83,8 @@ public class SynologyStorageService {
     }
 
     private SynologyStorageResponse availableResponse(
-            SynologySnmpSnapshot snapshot
+            SynologySnmpSnapshot snapshot,
+            SynologyStorageResponse.SystemMetrics system
     ) {
         List<SynologyVolumeResponse> volumes = snapshot
                 .volumes()
@@ -101,7 +110,8 @@ public class SynologyStorageService {
                 false,
                 volumes,
                 storageItems,
-                OffsetDateTime.now()
+                OffsetDateTime.now(),
+                system
         );
     }
 
@@ -121,7 +131,8 @@ public class SynologyStorageService {
                 true,
                 lastSuccessfulResponse.volumes(),
                 lastSuccessfulResponse.storageItems(),
-                lastSuccessfulResponse.collectedAt()
+                lastSuccessfulResponse.collectedAt(),
+                lastSuccessfulResponse.system()
         );
     }
 

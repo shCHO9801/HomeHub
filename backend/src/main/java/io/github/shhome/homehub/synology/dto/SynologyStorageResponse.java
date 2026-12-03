@@ -8,6 +8,23 @@ public record SynologyStorageResponse(
         boolean stale,
         List<SynologyVolumeResponse> volumes,
         List<SynologyStorageItemResponse> storageItems,
-        OffsetDateTime collectedAt
+        OffsetDateTime collectedAt,
+        SystemMetrics system
 ) {
+    public SynologyStorageResponse(
+            SynologyConnectionStatus status,
+            boolean stale,
+            List<SynologyVolumeResponse> volumes,
+            List<SynologyStorageItemResponse> storageItems,
+            OffsetDateTime collectedAt
+    ) {
+        this(status, stale, volumes, storageItems, collectedAt, null);
+    }
+
+    public record SystemMetrics(
+            Integer cpuUsagePercent,
+            Integer memoryUsagePercent,
+            Integer temperatureCelsius
+    ) {
+    }
 }
