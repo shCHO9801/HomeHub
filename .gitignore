@@ -30,3 +30,5 @@ backend/out/
 
 # Docker local data
 docker/data/
+
+/agent/bin/

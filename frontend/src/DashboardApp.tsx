@@ -7,6 +7,7 @@ import MonitoringAlertPanel from './monitoring/MonitoringAlertPanel'
 import MonitoringHistoryPanel from './monitoring/MonitoringHistoryPanel'
 import PortInventoryPanel from './monitoring/PortInventoryPanel'
 import ServerMonitoringPanel from './monitoring/ServerMonitoringPanel'
+import ServiceHealthPanel from './monitoring/servicehealth/ServiceHealthPanel'
 import type {
     DockerContainerResponse,
     PortStatusResponse,
@@ -171,6 +172,7 @@ function DashboardApp({
                                 serverStatus={serverStatus}
                             />
 
+                            <ServiceHealthPanel/>
                             <MonitoringHistoryPanel/>
                         </div>
                     }
