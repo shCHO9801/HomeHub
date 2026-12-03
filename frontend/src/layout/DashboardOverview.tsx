@@ -2,7 +2,6 @@ import {useEffect, useState} from 'react'
 import {Link} from 'react-router'
 import MonitoringAlertPanel from '../monitoring/MonitoringAlertPanel'
 import type {ServerStatusResponse} from '../monitoring/api'
-import {formatBytes} from '../monitoring/format'
 import {getSynologyStorageStatus, type SynologyStorageResponse} from '../synology/api'
 
 type OverviewProps = {
@@ -80,17 +79,12 @@ export default function DashboardOverview({server, loading, error}: OverviewProp
                             : nas?.status === 'AVAILABLE' ? 'NAS 응답 정상' : 'NAS 상태 확인 불가'}
                         </span>
                     </div>
-                    {nas?.volumes?.map((volume) => (
-                        <div key={volume.path} className="rounded-xl bg-slate-50 p-4">
-                            <dl><UsageBar label={volume.name} value={volume.usagePercent}/></dl>
-                            <p className="mt-2 text-sm tabular-nums text-slate-600">
-                                {formatBytes(volume.usedBytes)} / {formatBytes(volume.totalBytes)}
-                            </p>
-                        </div>
-                    ))}
-                    <dl className="grid grid-cols-2 gap-2 text-sm tabular-nums">
-                        <div><dt>CPU</dt><dd>{percent(nas?.system?.cpuUsagePercent)}</dd></div>
-                        <div><dt>메모리</dt><dd>{percent(nas?.system?.memoryUsagePercent)}</dd></div>
+                    <dl className="grid gap-4">
+                        <UsageBar label="CPU" value={nas?.system?.cpuUsagePercent}/>
+                        <UsageBar label="메모리" value={nas?.system?.memoryUsagePercent}/>
+                        {nas?.volumes?.length ? nas.volumes.map((volume) => (
+                            <UsageBar key={volume.path} label={volume.name} value={volume.usagePercent}/>
+                        )) : <UsageBar label="볼륨"/>}
                     </dl>
                     {nas?.storageItems?.some(({health}) => health === 'WARNING' || health === 'CRITICAL') && (
                         <p className="mt-3 text-sm text-amber-800">저장소 상태를 확인해 주세요.</p>
