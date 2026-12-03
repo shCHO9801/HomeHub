@@ -3,7 +3,8 @@ import {Navigate, Route, Routes} from 'react-router'
 import type {CurrentUser} from './auth/api'
 import DashboardLayout from './layout/DashboardLayout'
 import DockerContainerPanel from './monitoring/DockerContainerPanel'
-import MonitoringAlertPanel from './monitoring/MonitoringAlertPanel'
+import DashboardOverview from './layout/DashboardOverview'
+import ServerLayout from './layout/ServerLayout'
 import MonitoringHistoryPanel from './monitoring/MonitoringHistoryPanel'
 import PortInventoryPanel from './monitoring/PortInventoryPanel'
 import ServerMonitoringPanel from './monitoring/ServerMonitoringPanel'
@@ -156,12 +157,13 @@ function DashboardApp({
                     />
                 }
             >
+                <Route index element={<DashboardOverview server={serverStatus} loading={isMonitoringLoading} error={monitoringError}/>}/>
+
+                <Route path="server" element={<ServerLayout/>}>
                 <Route
                     index
                     element={
                         <div className="space-y-6">
-                            <MonitoringAlertPanel/>
-
                             <ServerMonitoringPanel
                                 errorMessage={monitoringError}
                                 isLoading={isMonitoringLoading}
@@ -200,6 +202,10 @@ function DashboardApp({
                     }
                 />
 
+                </Route>
+
+                <Route path="docker" element={<Navigate replace to="/server/docker"/>}/>
+                <Route path="ports" element={<Navigate replace to="/server/ports"/>}/>
                 <Route
                     path="nas"
                     element={<NasStoragePage/>}
