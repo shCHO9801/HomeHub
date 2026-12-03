@@ -24,6 +24,7 @@ homehub:
     token: ${HOST_AGENT_TOKEN:}
     connect-timeout: ${HOST_AGENT_CONNECT_TIMEOUT:2s}
     read-timeout: ${HOST_AGENT_READ_TIMEOUT:3s}
+
   synology:
     base-url: ${SYNOLOGY_BASE_URL:http://localhost}
     connect-timeout: ${SYNOLOGY_CONNECT_TIMEOUT:2s}
@@ -38,3 +39,9 @@ homehub:
       timeout: ${SYNOLOGY_SNMP_TIMEOUT:3s}
       retries: ${SYNOLOGY_SNMP_RETRIES:1}
       cache-ttl: ${SYNOLOGY_SNMP_CACHE_TTL:5m}
+
+  monitoring:
+    service-health:
+      targets:
+        - name: Homehub
+          health-url: "${HOMEHUB_HEALTH_URL:http://localhost:8080/actuator/health}"
