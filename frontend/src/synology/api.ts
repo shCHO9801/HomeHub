@@ -34,6 +34,11 @@ export type SynologyStorageResponse = {
     volumes: SynologyVolumeResponse[]
     storageItems: SynologyStorageItemResponse[]
     collectedAt: string | null
+    system?: {
+        cpuUsagePercent: number | null
+        memoryUsagePercent: number | null
+        temperatureCelsius: number | null
+    } | null
 }
 
 export async function getSynologyStorageStatus():
