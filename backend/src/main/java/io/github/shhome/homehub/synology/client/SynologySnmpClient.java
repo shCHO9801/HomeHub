@@ -65,6 +65,27 @@ public class SynologySnmpClient {
         );
     }
 
+    public boolean isReachable() {
+        var sysNameOid = new OID("1.3.6.1.2.1.1.5.0");
+        var request = new ScopedPDU();
+        request.setType(PDU.GET);
+        request.add(new VariableBinding(sysNameOid));
+
+        try {
+            var event = snmp.send(request, synologySnmpTarget);
+            var response = event == null ? null : event.getResponse();
+
+            return response != null
+                    && response.getType() == PDU.RESPONSE
+                    && response.getErrorStatus() == PDU.noError
+                    && response.size() == 1
+                    && sysNameOid.equals(response.get(0).getOid())
+                    && response.get(0).getVariable() instanceof org.snmp4j.smi.OctetString;
+        } catch (java.io.IOException exception) {
+            return false;
+        }
+    }
+
     public SnmpSystemData getSystemData() {
         var request = new ScopedPDU();
         request.setType(PDU.GET);

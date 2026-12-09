@@ -89,3 +89,27 @@ export async function getNasMonitoringHistory(
 
     return history as NasMonitoringHistoryResponse[]
 }
+
+export type NasIncidentResponse = {
+    id: number
+    detectedAt: string
+    recoveredAt: string | null
+}
+
+export async function getNasIncidents(): Promise<NasIncidentResponse[]> {
+    const response = await fetch('/api/synology/incidents', {
+        credentials: 'include',
+    })
+
+    if (!response.ok) {
+        throw new Error('NAS 장애 이력을 불러오지 못했습니다.')
+    }
+
+    const incidents: unknown = await response.json()
+
+    if (!Array.isArray(incidents)) {
+        throw new Error('NAS 장애 이력 응답 형식이 올바르지 않습니다.')
+    }
+
+    return incidents as NasIncidentResponse[]
+}

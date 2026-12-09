@@ -19,6 +19,7 @@ import {
     getPorts,
     getServerStatus,
 } from './monitoring/api'
+import NasIncidentPanel from './synology/NasIncidentPanel'
 import NasMonitoringHistoryPanel from './synology/NasMonitoringHistoryPanel'
 import NasStoragePage from './synology/NasStoragePage'
 
@@ -213,6 +214,7 @@ function DashboardApp({
                         <div className="space-y-6">
                             <NasStoragePage/>
                             <NasMonitoringHistoryPanel/>
+                            <NasIncidentPanel/>
                         </div>
                     }
                 />
