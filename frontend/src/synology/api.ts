@@ -62,3 +62,30 @@ export async function getSynologyStorageStatus():
         )
     }
 }
+
+export type NasMonitoringHistoryResponse = {
+    cpuUsagePercent: number | null
+    memoryUsagePercent: number | null
+    temperatureCelsius: number | null
+    collectedAt: string
+}
+
+export async function getNasMonitoringHistory(
+    hours = 24,
+): Promise<NasMonitoringHistoryResponse[]> {
+    const response = await fetch(`/api/synology/history?hours=${hours}`, {
+        credentials: 'include',
+    })
+
+    if (!response.ok) {
+        throw new Error('NAS 모니터링 이력을 불러오지 못했습니다.')
+    }
+
+    const history: unknown = await response.json()
+
+    if (!Array.isArray(history)) {
+        throw new Error('NAS 이력 응답 형식이 올바르지 않습니다.')
+    }
+
+    return history as NasMonitoringHistoryResponse[]
+}

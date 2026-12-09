@@ -759,6 +759,10 @@ describe('App Synology NAS 저장공간', () => {
           return jsonResponse(synologyStorage)
         }
 
+        if (url === '/api/synology/history?hours=24') {
+          return jsonResponse([])
+        }
+
         if (url === '/api/monitoring/docker/containers') {
           return jsonResponse(dockerContainers)
         }
@@ -771,6 +775,10 @@ describe('App Synology NAS 저장공간', () => {
       })
 
     renderApp('/nas')
+
+    expect(
+      await screen.findByText('아직 수집된 NAS 이력이 없습니다.'),
+    ).toBeInTheDocument()
 
     expect(
       await screen.findByRole('heading', {
