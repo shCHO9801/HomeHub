@@ -19,6 +19,7 @@ import {
     getPorts,
     getServerStatus,
 } from './monitoring/api'
+import NasMonitoringHistoryPanel from './synology/NasMonitoringHistoryPanel'
 import NasStoragePage from './synology/NasStoragePage'
 
 const MONITORING_REFRESH_INTERVAL = 10_000
@@ -208,7 +209,12 @@ function DashboardApp({
                 <Route path="ports" element={<Navigate replace to="/server/ports"/>}/>
                 <Route
                     path="nas"
-                    element={<NasStoragePage/>}
+                    element={
+                        <div className="space-y-6">
+                            <NasStoragePage/>
+                            <NasMonitoringHistoryPanel/>
+                        </div>
+                    }
                 />
 
                 <Route
