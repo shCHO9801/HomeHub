@@ -6,6 +6,8 @@ import {
 import type {MonitoringHistoryResponse} from './api'
 import {getMonitoringHistory} from './api'
 import MonitoringHistoryChart from './MonitoringHistoryChart'
+import {formatCollectedAt} from './format'
+import {findMonitoringGaps} from './monitoringGaps'
 
 function MonitoringHistoryPanel() {
     const [history, setHistory] =
@@ -112,9 +114,35 @@ function MonitoringHistoryPanel() {
                         <MonitoringHistoryChart
                             history={history}
                         />
+                        <MonitoringGapList history={history}/>
                     </div>
                 )}
             </div>
+        </section>
+    )
+}
+
+function MonitoringGapList({history}: {history: MonitoringHistoryResponse[]}) {
+    const gaps = findMonitoringGaps(history).reverse()
+
+    return (
+        <section className="mt-6 border-t border-slate-200 pt-4">
+            <h3 className="text-sm font-semibold">최근 24시간 수집 공백</h3>
+            {history.length < 2 ? (
+                <p className="mt-2 text-sm text-slate-500">수집 공백을 확인하려면 기록이 두 건 이상 필요합니다.</p>
+            ) : gaps.length === 0 ? (
+                <p className="mt-2 text-sm text-slate-500">기록 사이에 15분 이상 벌어진 구간이 없습니다.</p>
+            ) : (
+                <ul className="mt-2 divide-y divide-slate-200">
+                    {gaps.map(({lastCollectedAt, resumedAt, durationMinutes}) => (
+                        <li key={resumedAt} className="py-3 text-sm">
+                            <p className="font-medium">{durationMinutes}분 수집 공백</p>
+                            <p>마지막 수집 {formatCollectedAt(lastCollectedAt)}</p>
+                            <p>수집 재개 {formatCollectedAt(resumedAt)}</p>
+                        </li>
+                    ))}
+                </ul>
+            )}
         </section>
     )
 }
