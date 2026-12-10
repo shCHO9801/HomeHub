@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { getMonitoringHistory } from '../monitoring/api'
 import { formatCollectedAt } from '../monitoring/format'
 import { getNasIncidents } from '../synology/api'
+import { getExternalIncidents } from './api'
 import { buildIncidentTimeline, type IncidentTimelineEntry } from './incidentTimeline'
 
 type Overview = {
     entries: IncidentTimelineEntry[]
     nasFailed: boolean
     serverFailed: boolean
+    externalFailed: boolean
 }
 
 export default function IncidentOverviewPanel() {
@@ -19,16 +21,20 @@ export default function IncidentOverviewPanel() {
         void Promise.allSettled([
             getNasIncidents(),
             getMonitoringHistory(24),
-        ]).then(([nas, server]) => {
+            getExternalIncidents(),
+        ]).then(([nas, server, external]) => {
             if (!active) return
 
             setOverview({
                 entries: buildIncidentTimeline(
                     nas.status === 'fulfilled' ? nas.value : [],
                     server.status === 'fulfilled' ? server.value : [],
+                    Date.now(),
+                    external.status === 'fulfilled' ? external.value : [],
                 ),
                 nasFailed: nas.status === 'rejected',
                 serverFailed: server.status === 'rejected',
+                externalFailed: external.status === 'rejected',
             })
         })
 
@@ -51,15 +57,19 @@ export default function IncidentOverviewPanel() {
                     {overview.serverFailed && (
                         <p role="alert">미니 PC 수집 이력을 불러오지 못했습니다.</p>
                     )}
-                    {overview.entries.length === 0 && !overview.nasFailed && !overview.serverFailed && (
+                    {overview.externalFailed && (
+                        <p role="alert">외부 접속 장애 이력을 불러오지 못했습니다.</p>
+                    )}
+                    {overview.entries.length === 0 && !overview.nasFailed && !overview.serverFailed && !overview.externalFailed && (
                         <p className="text-sm text-slate-500">표시할 장애나 수집 공백이 없습니다.</p>
                     )}
 
                     <ul className="divide-y divide-slate-200">
-                        {overview.entries.map((entry) => entry.source === 'NAS' ? (
-                            <li key={`nas-${entry.incident.id}`} className="py-3 text-sm">
+                        {overview.entries.map((entry) => entry.source !== 'SERVER' ? (
+                            <li key={`${entry.source}-${entry.incident.id}`} className="py-3 text-sm">
                                 <p className="font-semibold">
-                                    NAS 응답 중단 · {entry.incident.recoveredAt ? '복구됨' : '진행 중'}
+                                    {entry.source === 'NAS' ? 'NAS 응답 중단' : '외부 접속 장애'}
+                                    {' · '}{entry.incident.recoveredAt ? '복구됨' : '진행 중'}
                                 </p>
                                 <p>감지 {formatCollectedAt(entry.incident.detectedAt)}</p>
                                 {entry.incident.recoveredAt && (

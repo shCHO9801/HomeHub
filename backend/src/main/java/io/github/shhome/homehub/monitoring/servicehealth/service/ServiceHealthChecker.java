@@ -2,6 +2,7 @@ package io.github.shhome.homehub.monitoring.servicehealth.service;
 
 import io.github.shhome.homehub.monitoring.config.ServiceHealthProperties;
 import lombok.AllArgsConstructor;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -11,10 +12,15 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 
 @Component
-@AllArgsConstructor
 public class ServiceHealthChecker {
 
     private final HttpClient httpClient;
+
+    public ServiceHealthChecker(
+            @Qualifier("serviceHealthHttpClient")  HttpClient httpClient
+    ) {
+        this.httpClient = httpClient;
+    }
 
     public CheckResult check(ServiceHealthProperties.Target target) {
         HttpRequest request = HttpRequest.newBuilder(target.healthUrl())
