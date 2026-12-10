@@ -20,6 +20,7 @@ import {
     getServerStatus,
 } from './monitoring/api'
 import NasIncidentPanel from './synology/NasIncidentPanel'
+import IncidentOverviewPanel from './incidents/IncidentOverviewPanel'
 import NasMonitoringHistoryPanel from './synology/NasMonitoringHistoryPanel'
 import NasStoragePage from './synology/NasStoragePage'
 
@@ -218,6 +219,8 @@ function DashboardApp({
                         </div>
                     }
                 />
+
+                <Route path="incidents" element={<IncidentOverviewPanel/>}/>
 
                 <Route
                     path="*"

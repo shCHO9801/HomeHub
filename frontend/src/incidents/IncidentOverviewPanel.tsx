@@ -1,0 +1,83 @@
+import { useEffect, useState } from 'react'
+import { getMonitoringHistory } from '../monitoring/api'
+import { formatCollectedAt } from '../monitoring/format'
+import { getNasIncidents } from '../synology/api'
+import { buildIncidentTimeline, type IncidentTimelineEntry } from './incidentTimeline'
+
+type Overview = {
+    entries: IncidentTimelineEntry[]
+    nasFailed: boolean
+    serverFailed: boolean
+}
+
+export default function IncidentOverviewPanel() {
+    const [overview, setOverview] = useState<Overview | null>(null)
+
+    useEffect(() => {
+        let active = true
+
+        void Promise.allSettled([
+            getNasIncidents(),
+            getMonitoringHistory(24),
+        ]).then(([nas, server]) => {
+            if (!active) return
+
+            setOverview({
+                entries: buildIncidentTimeline(
+                    nas.status === 'fulfilled' ? nas.value : [],
+                    server.status === 'fulfilled' ? server.value : [],
+                ),
+                nasFailed: nas.status === 'rejected',
+                serverFailed: server.status === 'rejected',
+            })
+        })
+
+        return () => {
+            active = false
+        }
+    }, [])
+
+    return (
+        <section className="rounded-2xl border border-slate-200 bg-white p-6">
+            <h2 className="mb-4 text-xl font-semibold">최근 24시간 장애 이력</h2>
+
+            {overview === null ? (
+                <p role="status">장애 이력을 불러오는 중…</p>
+            ) : (
+                <>
+                    {overview.nasFailed && (
+                        <p role="alert">NAS 장애 이력을 불러오지 못했습니다.</p>
+                    )}
+                    {overview.serverFailed && (
+                        <p role="alert">미니 PC 수집 이력을 불러오지 못했습니다.</p>
+                    )}
+                    {overview.entries.length === 0 && !overview.nasFailed && !overview.serverFailed && (
+                        <p className="text-sm text-slate-500">표시할 장애나 수집 공백이 없습니다.</p>
+                    )}
+
+                    <ul className="divide-y divide-slate-200">
+                        {overview.entries.map((entry) => entry.source === 'NAS' ? (
+                            <li key={`nas-${entry.incident.id}`} className="py-3 text-sm">
+                                <p className="font-semibold">
+                                    NAS 응답 중단 · {entry.incident.recoveredAt ? '복구됨' : '진행 중'}
+                                </p>
+                                <p>감지 {formatCollectedAt(entry.incident.detectedAt)}</p>
+                                {entry.incident.recoveredAt && (
+                                    <p>복구 확인 {formatCollectedAt(entry.incident.recoveredAt)}</p>
+                                )}
+                            </li>
+                        ) : (
+                            <li key={`server-${entry.gap.resumedAt}`} className="py-3 text-sm">
+                                <p className="font-semibold">
+                                    미니 PC 수집 공백 · {entry.gap.durationMinutes}분
+                                </p>
+                                <p>마지막 수집 {formatCollectedAt(entry.gap.lastCollectedAt)}</p>
+                                <p>수집 재개 {formatCollectedAt(entry.gap.resumedAt)}</p>
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            )}
+        </section>
+    )
+}
