@@ -10,6 +10,7 @@ const navigationItems = [
     { path: '/', label: '홈', end: true },
     { path: '/server', label: '미니 PC', end: false },
     { path: '/nas', label: 'NAS', end: false },
+    { path: '/incidents', label: '장애 이력', end: false },
 ]
 
 function DashboardLayout({
@@ -97,7 +98,7 @@ function DashboardLayout({
                 </main>
             </div>
 
-            <nav className="fixed inset-x-0 bottom-0 grid grid-cols-3 border-t border-slate-200 bg-white p-2 md:hidden">
+            <nav className="fixed inset-x-0 bottom-0 grid grid-cols-4 border-t border-slate-200 bg-white p-2 md:hidden">
                 {navigationItems.map((item) => (
                     <NavLink
                         className={navigationClassName}
