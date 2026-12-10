@@ -45,3 +45,8 @@ homehub:
       targets:
         - name: Homehub
           health-url: "${HOMEHUB_HEALTH_URL:http://localhost:8080/actuator/health}"
+
+    uptime-robot:
+      enabled: ${UPTIMEROBOT_ENABLED:false}
+      api-key: "${UPTIMEROBOT_API_KEY:}"
+      monitor-id: "${UPTIMEROBOT_MONITOR_ID:}"
