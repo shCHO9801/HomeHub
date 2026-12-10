@@ -38,8 +38,16 @@ public class NasIncidentService {
     }
 
     @Transactional(readOnly = true)
-    public List<NasIncidentResponse> getRecentIncidents() {
-        return repository.findTop50ByOrderByDetectedAtDescIdDesc()
+    public List<NasIncidentResponse> getRecentIncidents(LocalDateTime cutoff) {
+        return repository.findByRecoveredAtIsNullOrRecoveredAtGreaterThanEqualOrderByDetectedAtDescIdDesc(cutoff)
+                .stream()
+                .map(NasIncidentResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<NasIncidentResponse> getAllIncidents() {
+        return repository.findAllByOrderByDetectedAtDescIdDesc()
                 .stream()
                 .map(NasIncidentResponse::from)
                 .toList();

@@ -96,8 +96,14 @@ export type NasIncidentResponse = {
     recoveredAt: string | null
 }
 
-export async function getNasIncidents(): Promise<NasIncidentResponse[]> {
-    const response = await fetch('/api/synology/incidents', {
+export async function getNasIncidents(
+    hours: number | null = 24,
+): Promise<NasIncidentResponse[]> {
+    const url = hours === null
+        ? '/api/synology/incidents/all'
+        : `/api/synology/incidents?hours=${hours}`
+
+    const response = await fetch(url, {
         credentials: 'include',
     })
 

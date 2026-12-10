@@ -6,7 +6,7 @@ import tools.jackson.databind.JsonNode;
 import java.util.List;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record UptimeRobotIncidentList(List<Incident> data) {
+public record UptimeRobotIncidentList(List<Incident> data, String nextLink) {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Incident(
