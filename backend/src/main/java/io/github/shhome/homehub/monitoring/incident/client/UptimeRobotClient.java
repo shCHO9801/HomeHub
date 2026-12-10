@@ -13,6 +13,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashSet;
 
 @Component
 @ConditionalOnProperty(
@@ -48,6 +50,37 @@ public class UptimeRobotClient {
                 "https://api.uptimerobot.com/v3/incidents?monitor_id="
                         + monitorId + "&limit=50"
         );
+
+        var incidents = new ArrayList<UptimeRobotIncidentList.Incident>();
+        var visited = new HashSet<URI>();
+        URI pageUri = uri;
+
+        while (visited.add(pageUri)) {
+            var page = fetchPage(pageUri, apiKey);
+            if (page == null || page.data() == null) {
+                throw new IOException("UptimeRobot 장애 목록이 응답에 없습니다.");
+            }
+            incidents.addAll(page.data());
+
+            if (page.nextLink() == null || page.nextLink().isBlank()) {
+                return new UptimeRobotIncidentList(incidents, null);
+            }
+
+            pageUri = uri.resolve(page.nextLink());
+            if (!"https".equalsIgnoreCase(pageUri.getScheme())
+                    || !"api.uptimerobot.com".equalsIgnoreCase(pageUri.getHost())
+                    || (pageUri.getPort() != -1 && pageUri.getPort() != 443)
+                    || pageUri.getUserInfo() != null
+                    || !"/v3/incidents".equals(pageUri.getPath())) {
+                throw new IOException("UptimeRobot 다음 페이지 주소가 올바르지 않습니다.");
+            }
+        }
+
+        throw new IOException("UptimeRobot 다음 페이지 주소가 반복되었습니다.");
+    }
+
+    private UptimeRobotIncidentList fetchPage(URI uri, String apiKey)
+            throws IOException, InterruptedException {
         var request = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofSeconds(5))
                 .header("Authorization", "Bearer " + apiKey)

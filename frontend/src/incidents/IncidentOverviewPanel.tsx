@@ -14,13 +14,14 @@ type Overview = {
 
 export default function IncidentOverviewPanel() {
     const [overview, setOverview] = useState<Overview | null>(null)
+    const [hours, setHours] = useState<number | null>(24)
 
     useEffect(() => {
         let active = true
 
         void Promise.allSettled([
-            getNasIncidents(),
-            getMonitoringHistory(24),
+            getNasIncidents(hours),
+            getMonitoringHistory(hours ?? 720),
             getExternalIncidents(),
         ]).then(([nas, server, external]) => {
             if (!active) return
@@ -31,6 +32,7 @@ export default function IncidentOverviewPanel() {
                     server.status === 'fulfilled' ? server.value : [],
                     Date.now(),
                     external.status === 'fulfilled' ? external.value : [],
+                    hours,
                 ),
                 nasFailed: nas.status === 'rejected',
                 serverFailed: server.status === 'rejected',
@@ -41,11 +43,28 @@ export default function IncidentOverviewPanel() {
         return () => {
             active = false
         }
-    }, [])
+    }, [hours])
 
     return (
         <section className="rounded-2xl border border-slate-200 bg-white p-6">
-            <h2 className="mb-4 text-xl font-semibold">최근 24시간 장애 이력</h2>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-xl font-semibold">장애 이력</h2>
+                <select
+                    aria-label="장애 이력 조회 기간"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    value={hours ?? 'all'}
+                    onChange={(event) => {
+                        const value = event.target.value
+                        setOverview(null)
+                        setHours(value === 'all' ? null : Number(value))
+                    }}
+                >
+                    <option value={24}>최근 24시간</option>
+                    <option value={168}>최근 7일</option>
+                    <option value={720}>최근 30일</option>
+                    <option value="all">전체</option>
+                </select>
+            </div>
 
             {overview === null ? (
                 <p role="status">장애 이력을 불러오는 중…</p>

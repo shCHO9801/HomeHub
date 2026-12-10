@@ -13,11 +13,12 @@ export function buildIncidentTimeline(
     serverHistory: MonitoringHistoryResponse[],
     now = Date.now(),
     externalIncidents: ExternalIncidentResponse[] = [],
+    hours: number | null = 24,
 ): IncidentTimelineEntry[] {
-    const cutoff = now - 24 * 60 * 60 * 1000
+    const cutoff = hours === null ? null : now - hours * 60 * 60 * 1000
 
     const isRecent = ({ recoveredAt }: { recoveredAt: string | null }) =>
-        recoveredAt === null || Date.parse(recoveredAt) >= cutoff
+        cutoff === null || recoveredAt === null || Date.parse(recoveredAt) >= cutoff
 
     const entries: IncidentTimelineEntry[] = [
         ...nasIncidents
