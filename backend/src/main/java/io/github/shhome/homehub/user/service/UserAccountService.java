@@ -9,6 +9,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 import static io.github.shhome.homehub.common.exception.ErrorCode.USER_ALREADY_EXISTS;
 import static io.github.shhome.homehub.common.exception.ErrorCode.USER_NOT_FOUND;
 
@@ -70,6 +72,11 @@ public class UserAccountService {
         user.changePasswordHash(passwordHash);
 
         return user;
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> getEnabledUsernames() {
+        return userRepository.findEnabledUsernames();
     }
 
     private User getUser(String username) {

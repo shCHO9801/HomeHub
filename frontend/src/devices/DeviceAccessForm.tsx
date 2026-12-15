@@ -1,7 +1,10 @@
 import {useEffect, useState, type SubmitEvent} from 'react'
 import {getAdminDevices, grantDeviceAccess, type DeviceResponse} from './api'
 
-export default function DeviceAccessForm({registrationCount}: {registrationCount: number}) {
+export default function DeviceAccessForm({usernames, registrationCount}: {
+    usernames: string[]
+    registrationCount: number
+}) {
     const [devices, setDevices] = useState<DeviceResponse[] | null>(null)
     const [loadFailed, setLoadFailed] = useState(false)
     const [submitting, setSubmitting] = useState(false)
@@ -66,8 +69,13 @@ export default function DeviceAccessForm({registrationCount}: {registrationCount
                         </select>
                     </label>
                     <label className="grid gap-1">
-                        공유받을 계정의 로그인 이름
-                        <input name="username" required maxLength={50} className="rounded-lg border border-slate-300 px-3 py-2" />
+                        공유받을 계정
+                        <select name="username" required defaultValue="" className="rounded-lg border border-slate-300 px-3 py-2">
+                            <option value="" disabled>계정을 선택하세요</option>
+                            {usernames.map((username) => (
+                                <option key={username} value={username}>{username}</option>
+                            ))}
+                        </select>
                     </label>
                     <button type="submit" disabled={submitting} className="justify-self-start rounded-lg bg-slate-900 px-4 py-2 text-white disabled:opacity-50">
                         {submitting ? '권한 부여 중…' : '접근 권한 부여'}
