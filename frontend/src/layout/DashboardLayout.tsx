@@ -11,6 +11,7 @@ const navigationItems = [
     { path: '/server', label: '미니 PC', end: false },
     { path: '/nas', label: 'NAS', end: false },
     { path: '/incidents', label: '장애 이력', end: false },
+    { path: '/devices', label: '내 장비', end: false },
 ]
 
 function DashboardLayout({
