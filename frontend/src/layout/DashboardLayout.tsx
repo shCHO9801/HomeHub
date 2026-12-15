@@ -6,7 +6,7 @@ type DashboardLayoutProps = {
     onLogout: () => Promise<void>
 }
 
-const navigationItems = [
+const primaryNavigationItems = [
     { path: '/', label: '홈', end: true },
     { path: '/server', label: '미니 PC', end: false },
     { path: '/nas', label: 'NAS', end: false },
@@ -18,13 +18,17 @@ function DashboardLayout({
                              currentUser,
                              onLogout,
                          }: DashboardLayoutProps) {
+    const navigationItems = currentUser.role === 'ADMIN'
+        ? [...primaryNavigationItems, {path: '/admin', label: '관리', end: false}]
+        : primaryNavigationItems
+
     const navigationClassName = ({
                                      isActive,
                                  }: {
         isActive: boolean
     }) =>
         [
-            'rounded-lg px-4 py-3 text-sm font-medium transition',
+            'rounded-lg px-1 py-3 text-sm font-medium transition md:px-4',
             isActive
                 ? 'bg-slate-950 text-white'
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950',
@@ -99,10 +103,10 @@ function DashboardLayout({
                 </main>
             </div>
 
-            <nav className="fixed inset-x-0 bottom-0 grid grid-cols-4 border-t border-slate-200 bg-white p-2 md:hidden">
+            <nav className="fixed inset-x-0 bottom-0 flex border-t border-slate-200 bg-white p-2 md:hidden">
                 {navigationItems.map((item) => (
                     <NavLink
-                        className={navigationClassName}
+                        className={(state) => `${navigationClassName(state)} min-w-0 flex-1 whitespace-nowrap`}
                         end={item.end}
                         key={item.path}
                         to={item.path}

@@ -173,23 +173,55 @@ afterEach(() => {
 })
 
 it.each([
-  {role: 'ADMIN', canRegister: true},
-  {role: 'MEMBER', canRegister: false},
-])('$role의 장비 등록 폼 표시 여부를 확인한다', async ({role, canRegister}) => {
+  {role: 'ADMIN', canManage: true, path: '/devices'},
+  {role: 'MEMBER', canManage: false, path: '/admin/devices'},
+])('$role의 관리 메뉴 접근을 확인한다', async ({role, canManage, path}) => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     if (input === '/api/auth/me') return jsonResponse({...currentUser, role})
     if (input === '/api/devices' || input === '/api/admin/devices') return jsonResponse([])
     return jsonResponse(serverStatus)
   })
-  renderApp('/devices')
+  renderApp(path)
   await screen.findByText('접근할 수 있는 장비가 없습니다.')
 
-  const registration = screen.queryByRole('button', {name: '장비 등록'})
-  if (canRegister) {
-    expect(registration).toBeInTheDocument()
+  const managementLinks = screen.queryAllByRole('link', {name: '관리'})
+  if (canManage) {
+    fireEvent.click(managementLinks[0])
+    expect(await screen.findByRole('button', {name: '계정 만들기'})).toBeInTheDocument()
+    expect(screen.queryByRole('button', {name: '장비 등록'})).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', {name: '장비 등록'}))
+    expect(await screen.findByRole('button', {name: '장비 등록'})).toBeInTheDocument()
   } else {
-    expect(registration).not.toBeInTheDocument()
+    expect(managementLinks).toHaveLength(0)
+    expect(screen.queryByRole('button', {name: '장비 등록'})).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', {name: '계정 만들기'})).not.toBeInTheDocument()
   }
+})
+
+it('관리자가 계정을 생성하면 CSRF 토큰과 입력한 비밀번호를 보내고 폼을 비운다', async () => {
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (input === '/api/auth/me') return jsonResponse(currentUser)
+    if (input === '/api/devices' || input === '/api/admin/devices') return jsonResponse([])
+    if (input === '/api/auth/csrf') return jsonResponse(csrfToken)
+    if (input === '/api/admin/users') return emptyResponse(201)
+    return jsonResponse(serverStatus)
+  })
+  renderApp('/admin/accounts')
+
+  const username = await screen.findByLabelText(/^로그인 이름$/)
+  const password = screen.getByLabelText('초기 비밀번호')
+  fireEvent.change(username, {target: {value: '  test-member  '}})
+  fireEvent.change(password, {target: {value: ' test-only-password '}})
+  fireEvent.click(screen.getByRole('button', {name: '계정 만들기'}))
+
+  expect(await screen.findByText('test-member 계정을 만들었습니다.')).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenCalledWith('/api/admin/users', expect.objectContaining({
+    method: 'POST',
+    headers: expect.objectContaining({[csrfToken.headerName]: csrfToken.token}),
+    body: JSON.stringify({username: 'test-member', password: ' test-only-password '}),
+  }))
+  expect(username).toHaveValue('')
+  expect(password).toHaveValue('')
 })
 
 it('관리자는 다른 사용자의 장비를 선택해 접근 권한을 부여한다', async () => {
@@ -201,7 +233,7 @@ it('관리자는 다른 사용자의 장비를 선택해 접근 권한을 부여
     if (input === '/api/devices/42/access') return emptyResponse()
     return jsonResponse(serverStatus)
   })
-  renderApp('/devices')
+  renderApp('/admin/devices')
   const device = await screen.findByRole('combobox', {name: '공유할 장비'})
   fireEvent.change(device, {target: {value: '42'}})
   fireEvent.change(screen.getByLabelText('공유받을 계정의 로그인 이름'), {
