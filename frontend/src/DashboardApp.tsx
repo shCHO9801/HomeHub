@@ -22,6 +22,9 @@ import {
 import NasIncidentPanel from './synology/NasIncidentPanel'
 import IncidentOverviewPanel from './incidents/IncidentOverviewPanel'
 import DevicesPage from './devices/DevicesPage'
+import AdminLayout from './admin/AdminLayout'
+import AdminDeviceManagement from './devices/AdminDeviceManagement'
+import MemberCreationForm from './users/MemberCreationForm'
 import NasMonitoringHistoryPanel from './synology/NasMonitoringHistoryPanel'
 import NasStoragePage from './synology/NasStoragePage'
 
@@ -222,7 +225,15 @@ function DashboardApp({
                 />
 
                 <Route path="incidents" element={<IncidentOverviewPanel/>}/>
-                <Route path="devices" element={<DevicesPage isAdmin={currentUser.role === 'ADMIN'}/>}/>
+                <Route path="devices" element={<DevicesPage/>}/>
+                <Route
+                    path="admin"
+                    element={currentUser.role === 'ADMIN' ? <AdminLayout/> : <Navigate replace to="/devices"/>}
+                >
+                    <Route index element={<Navigate replace to="accounts"/>}/>
+                    <Route path="accounts" element={<MemberCreationForm/>}/>
+                    <Route path="devices" element={<AdminDeviceManagement/>}/>
+                </Route>
 
                 <Route
                     path="*"
