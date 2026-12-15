@@ -27,4 +27,14 @@ public class Device {
 
     protected Device() {
     }
+
+    private Device(String name, String macAddress, Long ownerUserId) {
+        this.name = name;
+        this.macAddress = macAddress;
+        this.ownerUserId = ownerUserId;
+    }
+
+    public static Device of(String name, String macAddress, Long ownerUserId) {
+        return new Device(name, macAddress, ownerUserId);
+    }
 }

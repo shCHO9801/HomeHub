@@ -172,6 +172,51 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it.each([
+  {role: 'ADMIN', canRegister: true},
+  {role: 'MEMBER', canRegister: false},
+])('$role의 장비 등록 폼 표시 여부를 확인한다', async ({role, canRegister}) => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (input === '/api/auth/me') return jsonResponse({...currentUser, role})
+    if (input === '/api/devices' || input === '/api/admin/devices') return jsonResponse([])
+    return jsonResponse(serverStatus)
+  })
+  renderApp('/devices')
+  await screen.findByText('접근할 수 있는 장비가 없습니다.')
+
+  const registration = screen.queryByRole('button', {name: '장비 등록'})
+  if (canRegister) {
+    expect(registration).toBeInTheDocument()
+  } else {
+    expect(registration).not.toBeInTheDocument()
+  }
+})
+
+it('관리자는 다른 사용자의 장비를 선택해 접근 권한을 부여한다', async () => {
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (input === '/api/auth/me') return jsonResponse(currentUser)
+    if (input === '/api/devices') return jsonResponse([])
+    if (input === '/api/admin/devices') return jsonResponse([{id: 42, name: 'A방 PC'}])
+    if (input === '/api/auth/csrf') return jsonResponse(csrfToken)
+    if (input === '/api/devices/42/access') return emptyResponse()
+    return jsonResponse(serverStatus)
+  })
+  renderApp('/devices')
+  const device = await screen.findByRole('combobox', {name: '공유할 장비'})
+  fireEvent.change(device, {target: {value: '42'}})
+  fireEvent.change(screen.getByLabelText('공유받을 계정의 로그인 이름'), {
+    target: {value: 'member-b'},
+  })
+  fireEvent.click(screen.getByRole('button', {name: '접근 권한 부여'}))
+
+  expect(await screen.findByText('장비 접근 권한을 부여했습니다.')).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenCalledWith('/api/devices/42/access', expect.objectContaining({
+    method: 'POST',
+    headers: expect.objectContaining({[csrfToken.headerName]: csrfToken.token}),
+    body: JSON.stringify({username: 'member-b'}),
+  }))
+})
+
 describe('App 인증 흐름', () => {
   it('로그인 상태를 확인하는 동안 로딩 상태를 표시한다', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(

@@ -2,6 +2,7 @@ package io.github.shhome.homehub.device.repository;
 
 import io.github.shhome.homehub.device.entity.Device;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -22,4 +23,12 @@ public interface DeviceRepository extends JpaRepository<Device, Long> {
             ORDER BY d.id
             """, nativeQuery = true)
     List<Device> findAccessibleDevices(@Param("userId") Long userId);
+
+    @Modifying
+    @Query(value = """
+        INSERT INTO device_access (device_id, user_id)
+        VALUES (:deviceId, :userId)
+        ON DUPLICATE KEY UPDATE user_id = VALUES(user_id)
+        """, nativeQuery = true)
+    void grantAccess(@Param("deviceId") Long deviceId, @Param("userId") Long userId);
 }

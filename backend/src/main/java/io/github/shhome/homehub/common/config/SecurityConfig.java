@@ -35,6 +35,9 @@ public class SecurityConfig {
                                 "/api/auth/login",
                                 "/api/auth/csrf"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/devices").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/devices/*/access").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/admin/devices").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .formLogin(form -> form

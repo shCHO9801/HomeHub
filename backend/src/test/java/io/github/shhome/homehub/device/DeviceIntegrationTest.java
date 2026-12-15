@@ -5,13 +5,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.hasItem;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,11 +24,74 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DisplayName("장비 접근 권한 통합 테스트")
 class DeviceIntegrationTest {
 
+    private static final String REGISTRATION_REQUEST = """
+            {"name":"테스트 PC","macAddress":"02:00:00:00:00:0c","ownerUsername":"device-test-owner"}
+            """;
+
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Test
+    @Transactional
+    @DisplayName("관리자가 장비를 등록하면 지정한 소유자가 조회할 수 있다")
+    void adminRegistersDeviceForOwner() throws Exception {
+        jdbc.update("""
+                INSERT INTO users (username, password_hash, role)
+                VALUES ('device-test-owner', 'unused', 'MEMBER')
+                """);
+
+        mockMvc.perform(post("/api/devices")
+                        .with(user("device-test-admin").roles("ADMIN"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTRATION_REQUEST))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.name").value("테스트 PC"));
+
+        mockMvc.perform(get("/api/devices").with(user("device-test-owner").roles("MEMBER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].name", containsInAnyOrder("테스트 PC")));
+
+        mockMvc.perform(get("/api/admin/devices").with(user("device-test-admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].name", hasItem("테스트 PC")))
+                .andExpect(jsonPath("$[*].macAddress").isEmpty());
+    }
+
+    @Test
+    @DisplayName("일반 계정은 관리자용 전체 장비 목록을 조회할 수 없다")
+    void memberCannotListAllDevices() throws Exception {
+        mockMvc.perform(get("/api/admin/devices").with(user("device-test-member").roles("MEMBER")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("일반 계정은 유효한 CSRF 토큰으로도 장비를 등록할 수 없다")
+    void memberCannotRegisterDevice() throws Exception {
+        mockMvc.perform(post("/api/devices")
+                        .with(user("device-test-member").roles("MEMBER"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTRATION_REQUEST))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("일반 계정은 유효한 CSRF 토큰으로도 장비 접근 권한을 부여할 수 없다")
+    void memberCannotGrantDeviceAccess() throws Exception {
+        mockMvc.perform(post("/api/devices/{deviceId}/access", 1)
+                        .with(user("device-test-a").roles("MEMBER"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"device-test-b"}
+                                """))
+                .andExpect(status().isForbidden());
+    }
 
     @Test
     @Transactional
@@ -41,11 +108,22 @@ class DeviceIntegrationTest {
                 UNION ALL
                 SELECT 'B방 PC', '02:00:00:00:00:0B', id FROM users WHERE username = 'device-test-b'
                 """);
-        jdbc.update("""
-                INSERT INTO device_access (device_id, user_id)
-                SELECT d.id, u.id FROM devices d CROSS JOIN users u
-                WHERE d.mac_address = '02:00:00:00:00:0A' AND u.username = 'device-test-b'
-                """);
+        mockMvc.perform(get("/api/devices").with(user("device-test-b").roles("MEMBER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].name", containsInAnyOrder("B방 PC")));
+
+        Long deviceId = jdbc.queryForObject(
+                "SELECT id FROM devices WHERE mac_address = ?", Long.class, "02:00:00:00:00:0A"
+        );
+        var grant = post("/api/devices/{deviceId}/access", deviceId)
+                .with(user("device-test-admin").roles("ADMIN"))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"username":"device-test-b"}
+                        """);
+        mockMvc.perform(grant).andExpect(status().isNoContent());
+        mockMvc.perform(grant).andExpect(status().isNoContent());
 
         mockMvc.perform(get("/api/devices").with(user("device-test-a").roles("MEMBER")))
                 .andExpect(status().isOk())
