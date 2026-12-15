@@ -8,6 +8,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 import static io.github.shhome.homehub.common.exception.ErrorCode.INVALID_REQUEST;
 import static io.github.shhome.homehub.user.entity.UserRole.MEMBER;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -32,5 +34,10 @@ public class AdminUserController {
                 request.password(),
                 MEMBER
         );
+    }
+
+    @GetMapping
+    public List<String> getEnabledUsernames() {
+        return userAccountService.getEnabledUsernames();
     }
 }

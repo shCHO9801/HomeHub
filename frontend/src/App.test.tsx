@@ -179,6 +179,7 @@ it.each([
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     if (input === '/api/auth/me') return jsonResponse({...currentUser, role})
     if (input === '/api/devices' || input === '/api/admin/devices') return jsonResponse([])
+    if (input === '/api/admin/users') return jsonResponse(['member-a'])
     return jsonResponse(serverStatus)
   })
   renderApp(path)
@@ -224,9 +225,13 @@ it('관리자가 계정을 생성하면 CSRF 토큰과 입력한 비밀번호를
   expect(password).toHaveValue('')
 })
 
-it('관리자는 다른 사용자의 장비를 선택해 접근 권한을 부여한다', async () => {
-  const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+it('관리자는 같은 계정 목록에서 등록할 장비의 소유자와 공유받을 계정을 선택한다', async () => {
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     if (input === '/api/auth/me') return jsonResponse(currentUser)
+    if (input === '/api/admin/users') return jsonResponse(['member-a', 'member-b'])
+    if (input === '/api/devices' && init?.method === 'POST') {
+      return jsonResponse({id: 43, name: '등록 PC'}, 201)
+    }
     if (input === '/api/devices') return jsonResponse([])
     if (input === '/api/admin/devices') return jsonResponse([{id: 42, name: 'A방 PC'}])
     if (input === '/api/auth/csrf') return jsonResponse(csrfToken)
@@ -234,11 +239,25 @@ it('관리자는 다른 사용자의 장비를 선택해 접근 권한을 부여
     return jsonResponse(serverStatus)
   })
   renderApp('/admin/devices')
+  const owner = await screen.findByRole('combobox', {name: '소유자'})
   const device = await screen.findByRole('combobox', {name: '공유할 장비'})
+  const recipient = screen.getByRole('combobox', {name: '공유받을 계정'})
+  expect(fetchMock.mock.calls.filter(([input]) => input === '/api/admin/users')).toHaveLength(1)
+  expect(owner).toHaveTextContent('member-a')
+  expect(recipient).toHaveTextContent('member-b')
+
+  fireEvent.change(screen.getByLabelText('장비 이름'), {target: {value: '등록 PC'}})
+  fireEvent.change(screen.getByLabelText('MAC 주소'), {target: {value: '02:00:00:00:00:01'}})
+  fireEvent.change(owner, {target: {value: 'member-a'}})
+  fireEvent.click(screen.getByRole('button', {name: '장비 등록'}))
+  expect(await screen.findByText('등록 PC 등록이 완료됐습니다.')).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenCalledWith('/api/devices', expect.objectContaining({
+    method: 'POST',
+    body: JSON.stringify({name: '등록 PC', macAddress: '02:00:00:00:00:01', ownerUsername: 'member-a'}),
+  }))
+
   fireEvent.change(device, {target: {value: '42'}})
-  fireEvent.change(screen.getByLabelText('공유받을 계정의 로그인 이름'), {
-    target: {value: 'member-b'},
-  })
+  fireEvent.change(recipient, {target: {value: 'member-b'}})
   fireEvent.click(screen.getByRole('button', {name: '접근 권한 부여'}))
 
   expect(await screen.findByText('장비 접근 권한을 부여했습니다.')).toBeInTheDocument()
@@ -247,6 +266,22 @@ it('관리자는 다른 사용자의 장비를 선택해 접근 권한을 부여
     headers: expect.objectContaining({[csrfToken.headerName]: csrfToken.token}),
     body: JSON.stringify({username: 'member-b'}),
   }))
+})
+
+it.each([
+  {status: 200, message: '선택할 수 있는 활성 계정이 없습니다.'},
+  {status: 503, message: '계정 목록을 불러오지 못했습니다.'},
+])('계정 목록 응답이 $status이면 장비 관리 폼을 표시하지 않는다', async ({status, message}) => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (input === '/api/auth/me') return jsonResponse(currentUser)
+    if (input === '/api/admin/users') return jsonResponse([], status)
+    return jsonResponse(serverStatus)
+  })
+  renderApp('/admin/devices')
+
+  expect(await screen.findByText(message)).toBeInTheDocument()
+  expect(screen.queryByRole('button', {name: '장비 등록'})).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', {name: '접근 권한 부여'})).not.toBeInTheDocument()
 })
 
 describe('App 인증 흐름', () => {

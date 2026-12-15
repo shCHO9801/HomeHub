@@ -1,7 +1,10 @@
 import {useState, type SubmitEvent} from 'react'
 import {registerDevice} from './api'
 
-export default function DeviceRegistrationForm({onRegistered}: {onRegistered: () => void}) {
+export default function DeviceRegistrationForm({usernames, onRegistered}: {
+    usernames: string[]
+    onRegistered: () => void
+}) {
     const [submitting, setSubmitting] = useState(false)
     const [message, setMessage] = useState('')
     const [failed, setFailed] = useState(false)
@@ -42,9 +45,14 @@ export default function DeviceRegistrationForm({onRegistered}: {onRegistered: ()
                 MAC 주소
                 <input name="macAddress" required placeholder="02:00:00:00:00:01" />
             </label>
-            <label>
-                소유자 로그인 이름
-                <input name="ownerUsername" required maxLength={50} />
+            <label className="grid gap-1">
+                소유자
+                <select name="ownerUsername" required defaultValue="" className="rounded-lg border border-slate-300 px-3 py-2">
+                    <option value="" disabled>소유자를 선택하세요</option>
+                    {usernames.map((username) => (
+                        <option key={username} value={username}>{username}</option>
+                    ))}
+                </select>
             </label>
             <button type="submit" disabled={submitting}>
                 {submitting ? '등록 중…' : '장비 등록'}
