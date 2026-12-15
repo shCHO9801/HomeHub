@@ -222,7 +222,7 @@ function DashboardApp({
                 />
 
                 <Route path="incidents" element={<IncidentOverviewPanel/>}/>
-                <Route path="devices" element={<DevicesPage/>}/>
+                <Route path="devices" element={<DevicesPage isAdmin={currentUser.role === 'ADMIN'}/>}/>
 
                 <Route
                     path="*"

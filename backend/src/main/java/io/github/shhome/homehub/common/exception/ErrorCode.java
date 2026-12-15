@@ -38,6 +38,12 @@ public enum ErrorCode {
             "사용자를 찾을 수 없습니다."
     ),
 
+    DEVICE_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
+            "DEVICE_404",
+            "장비를 찾을 수 없습니다."
+    ),
+
     USER_ALREADY_EXISTS(
             HttpStatus.CONFLICT,
             "USER_409_01",

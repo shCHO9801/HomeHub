@@ -89,7 +89,7 @@ export async function logout(): Promise<void> {
     }
 }
 
-async function getCsrfToken(): Promise<CsrfTokenResponse> {
+export async function getCsrfToken(): Promise<CsrfTokenResponse> {
     const response = await fetch('/api/auth/csrf', requestOptions)
 
     if (!response.ok) {

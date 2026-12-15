@@ -1,12 +1,14 @@
 package io.github.shhome.homehub.device.controller;
 
+import io.github.shhome.homehub.device.dto.DeviceAccessRequest;
+import io.github.shhome.homehub.device.dto.DeviceRegistrationRequest;
 import io.github.shhome.homehub.device.dto.DeviceResponse;
 import io.github.shhome.homehub.device.service.DeviceService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -19,5 +21,22 @@ public class DeviceController {
     @GetMapping
     public List<DeviceResponse> getDevices(Authentication authentication) {
         return deviceService.getAccessibleDevices(authentication.getName());
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public DeviceResponse registerDevice(
+            @Valid @RequestBody DeviceRegistrationRequest request
+    ) {
+        return deviceService.registerDevice(request);
+    }
+
+    @PostMapping("/{deviceId}/access")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void grantAccess(
+            @PathVariable("deviceId") Long deviceId,
+            @Valid @RequestBody DeviceAccessRequest request
+    ) {
+        deviceService.grantAccess(deviceId, request);
     }
 }
