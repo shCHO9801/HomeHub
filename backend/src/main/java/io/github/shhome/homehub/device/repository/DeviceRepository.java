@@ -1,0 +1,25 @@
+package io.github.shhome.homehub.device.repository;
+
+import io.github.shhome.homehub.device.entity.Device;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+
+public interface DeviceRepository extends JpaRepository<Device, Long> {
+
+    @Query(value = """
+            SELECT d.*
+            FROM devices d
+            WHERE d.owner_user_id = :userId
+               OR EXISTS (
+                   SELECT 1
+                   FROM device_access da
+                   WHERE da.device_id = d.id
+                     AND da.user_id = :userId
+               )
+            ORDER BY d.id
+            """, nativeQuery = true)
+    List<Device> findAccessibleDevices(@Param("userId") Long userId);
+}
