@@ -9,7 +9,7 @@ export default function AdminLayout() {
                     계정 등록
                 </NavLink>
                 <NavLink to="devices" className="rounded-lg px-3 py-2 text-sm aria-[current=page]:bg-slate-900 aria-[current=page]:text-white">
-                    장비 등록
+                    장비 관리
                 </NavLink>
             </nav>
             <Outlet/>
