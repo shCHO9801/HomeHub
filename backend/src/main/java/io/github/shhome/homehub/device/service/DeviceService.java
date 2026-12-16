@@ -10,6 +10,8 @@ import io.github.shhome.homehub.device.repository.DeviceRepository;
 import io.github.shhome.homehub.monitoring.client.HostAgentClient;
 import io.github.shhome.homehub.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,7 +68,15 @@ public class DeviceService {
                 owner.getId()
         );
 
-        return DeviceResponse.from(deviceRepository.save(device));
+        try {
+            return DeviceResponse.from(deviceRepository.saveAndFlush(device));
+        } catch (DataIntegrityViolationException exception) {
+            if (exception.getCause() instanceof ConstraintViolationException violation
+                    && "uk_devices_mac_address".equalsIgnoreCase(violation.getConstraintName())) {
+                throw new BusinessException(DEVICE_MAC_ALREADY_EXISTS);
+            }
+            throw exception;
+        }
     }
 
     @Transactional

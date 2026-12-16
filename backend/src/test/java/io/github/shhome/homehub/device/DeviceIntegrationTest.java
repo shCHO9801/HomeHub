@@ -141,6 +141,14 @@ class DeviceIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].name", hasItem("테스트 PC")))
                 .andExpect(jsonPath("$[*].macAddress").isEmpty());
+
+        mockMvc.perform(post("/api/devices")
+                        .with(user("device-test-admin").roles("ADMIN"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTRATION_REQUEST))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DEVICE_409_02"));
     }
 
     @Test

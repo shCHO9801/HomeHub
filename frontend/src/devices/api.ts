@@ -48,7 +48,9 @@ export async function registerDevice(
     })
 
     if (!response.ok) {
-        throw new Error('장비를 등록하지 못했습니다.')
+        throw new Error(response.status === 409
+            ? '이미 등록된 MAC 주소입니다.'
+            : '장비를 등록하지 못했습니다.')
     }
 
     return response.json()
