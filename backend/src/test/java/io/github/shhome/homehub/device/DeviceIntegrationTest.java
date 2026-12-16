@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClientException;
 
+import java.util.List;
 import java.util.Set;
 
 import static io.github.shhome.homehub.common.exception.ErrorCode.DEVICE_NOT_FOUND;
@@ -32,6 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -55,6 +57,70 @@ class DeviceIntegrationTest {
 
     @MockitoBean
     private HostAgentClient hostAgentClient;
+
+    @Test
+    @Transactional
+    @DisplayName("관리자만 한 계정의 공유 권한을 일괄 변경할 수 있고 소유 장비 접근은 유지된다")
+    void onlyAdminCanReplaceDeviceShares() throws Exception {
+        jdbc.update("""
+                INSERT INTO users (username, password_hash, role)
+                VALUES ('bulk-owner', 'unused', 'MEMBER'), ('bulk-recipient', 'unused', 'MEMBER')
+                """);
+        jdbc.update("""
+                INSERT INTO devices (name, mac_address, owner_user_id)
+                SELECT fixtures.name, fixtures.mac_address, users.id
+                FROM (
+                    SELECT 'bulk-revoke' AS name, '02:00:00:00:F0:01' AS mac_address, 'bulk-owner' AS owner
+                    UNION ALL SELECT 'bulk-keep', '02:00:00:00:F0:02', 'bulk-owner'
+                    UNION ALL SELECT 'bulk-grant', '02:00:00:00:F0:03', 'bulk-owner'
+                    UNION ALL SELECT 'bulk-owned', '02:00:00:00:F0:04', 'bulk-recipient'
+                ) fixtures JOIN users ON users.username = fixtures.owner
+                """);
+        var revokeId = jdbc.queryForObject("SELECT id FROM devices WHERE name = 'bulk-revoke'", Long.class);
+        var keepId = jdbc.queryForObject("SELECT id FROM devices WHERE name = 'bulk-keep'", Long.class);
+        var grantId = jdbc.queryForObject("SELECT id FROM devices WHERE name = 'bulk-grant'", Long.class);
+        var ownedId = jdbc.queryForObject("SELECT id FROM devices WHERE name = 'bulk-owned'", Long.class);
+        var recipientId = jdbc.queryForObject("SELECT id FROM users WHERE username = 'bulk-recipient'", Long.class);
+        String shares = "SELECT device_id FROM device_access WHERE user_id = ?";
+        jdbc.update("INSERT INTO device_access (device_id, user_id) VALUES (?, ?), (?, ?)",
+                revokeId, recipientId, keepId, recipientId);
+
+        String endpoint = "/api/admin/users/bulk-recipient/device-access";
+        var admin = user("device-test-admin").roles("ADMIN");
+        var member = user("bulk-recipient").roles("MEMBER");
+        String requested = "{\"deviceIds\":[%d,%d,%d]}".formatted(keepId, grantId, ownedId);
+
+        mockMvc.perform(get(endpoint).with(member)).andExpect(status().isForbidden());
+        mockMvc.perform(put(endpoint).with(member).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(requested))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get(endpoint).with(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ownedDeviceIds[0]").value(ownedId))
+                .andExpect(jsonPath("$.sharedDeviceIds.length()").value(2));
+
+        mockMvc.perform(put(endpoint).with(admin).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(requested))
+                .andExpect(status().isNoContent());
+        assertEquals(Set.of(keepId, grantId), Set.copyOf(jdbc.queryForList(shares, Long.class, recipientId)));
+
+        mockMvc.perform(put(endpoint).with(admin).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"deviceIds\":[]}"))
+                .andExpect(status().isNoContent());
+        assertEquals(List.of(), jdbc.queryForList(shares, Long.class, recipientId));
+        when(hostAgentClient.getRespondingMacAddresses()).thenReturn(Set.of());
+        mockMvc.perform(get("/api/devices").with(member))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].name", containsInAnyOrder("bulk-owned")));
+
+        jdbc.update("INSERT INTO device_access (device_id, user_id) VALUES (?, ?)", keepId, recipientId);
+        mockMvc.perform(put(endpoint).with(admin).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deviceIds\":[%d,%d]}".formatted(grantId, Long.MAX_VALUE)))
+                .andExpect(status().isNotFound());
+        assertEquals(List.of(keepId), jdbc.queryForList(shares, Long.class, recipientId));
+    }
 
     @Test
     @Transactional

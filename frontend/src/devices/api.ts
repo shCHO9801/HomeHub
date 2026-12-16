@@ -87,23 +87,34 @@ export async function registerDevice(
     return response.json()
 }
 
-export async function grantDeviceAccess(
-    deviceId: number,
-    username: string,
-): Promise<void> {
+export type DeviceAccessSelection = {
+    ownedDeviceIds: number[]
+    sharedDeviceIds: number[]
+}
+
+export async function getDeviceAccessSelection(username: string): Promise<DeviceAccessSelection> {
+    const response = await fetch(`/api/admin/users/${encodeURIComponent(username)}/device-access`, {
+        credentials: 'include',
+    })
+    if (!response.ok) {
+        throw new Error('공유 권한을 불러오지 못했습니다.')
+    }
+    return response.json()
+}
+
+export async function replaceDeviceAccess(username: string, deviceIds: number[]): Promise<void> {
     const csrf = await getCsrfToken()
-    const response = await fetch(`/api/devices/${deviceId}/access`, {
-        method: 'POST',
+    const response = await fetch(`/api/admin/users/${encodeURIComponent(username)}/device-access`, {
+        method: 'PUT',
         credentials: 'include',
         headers: {
             'Content-Type': 'application/json',
             [csrf.headerName]: csrf.token,
         },
-        body: JSON.stringify({username: username.trim()}),
+        body: JSON.stringify({deviceIds}),
     })
-
     if (!response.ok) {
-        throw new Error('장비 접근 권한을 부여하지 못했습니다.')
+        throw new Error('공유 권한을 저장하지 못했습니다.')
     }
 }
 

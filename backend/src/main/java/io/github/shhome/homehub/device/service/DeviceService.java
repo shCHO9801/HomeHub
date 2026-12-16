@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClientException;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -159,5 +160,43 @@ public class DeviceService {
                 .orElseThrow(() -> new BusinessException(DEVICE_NOT_FOUND));
 
         deviceRepository.delete(device);
+    }
+
+    @Transactional(readOnly = true)
+    public DeviceAccessSelectionResponse getDeviceAccessSelection(String username) {
+        var user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new BusinessException(USER_NOT_FOUND));
+
+        return new DeviceAccessSelectionResponse(
+                deviceRepository.findOwnedDeviceIds(user.getId()),
+                deviceRepository.findSharedDeviceIds(user.getId())
+        );
+    }
+
+    @Transactional
+    public void replaceDeviceAccess(String username, List<Long> deviceIds) {
+        var user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new BusinessException(USER_NOT_FOUND));
+        Long userId = user.getId();
+
+        Set<Long> requested = new HashSet<>(deviceIds);
+        if (deviceRepository.findAllById(requested).size() != requested.size()) {
+            throw new BusinessException(DEVICE_NOT_FOUND);
+        }
+
+        requested.removeAll(deviceRepository.findOwnedDeviceIds(userId));
+        Set<Long> current = new HashSet<>(deviceRepository.findSharedDeviceIds(userId));
+
+        for (Long deviceId : current) {
+            if (!requested.contains(deviceId)) {
+                deviceRepository.revokeAccess(deviceId, userId);
+            }
+        }
+
+        for (Long deviceId : requested) {
+            if (!current.contains(deviceId)) {
+                deviceRepository.grantAccess(deviceId, userId);
+            }
+        }
     }
 }

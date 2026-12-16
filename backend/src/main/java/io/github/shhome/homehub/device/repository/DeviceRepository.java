@@ -51,4 +51,31 @@ public interface DeviceRepository extends JpaRepository<Device, Long> {
             @Param("deviceId") Long deviceId,
             @Param("userId") Long userId
     );
+
+    @Query(value = """
+        SELECT da.device_id
+        FROM device_access da
+        JOIN devices d ON d.id = da.device_id
+        WHERE da.user_id = :userId
+          AND d.owner_user_id <> :userId
+        ORDER BY da.device_id
+        """, nativeQuery = true)
+    List<Long> findSharedDeviceIds(@Param("userId") Long userId);
+
+    @Query(value = """
+        SELECT id FROM devices
+        WHERE owner_user_id = :userId
+        ORDER BY id
+        """, nativeQuery = true)
+    List<Long> findOwnedDeviceIds(@Param("userId") Long userId);
+
+    @Modifying
+    @Query(value = """
+        DELETE FROM device_access
+        WHERE user_id = :userId AND device_id = :deviceId
+        """, nativeQuery = true)
+    void revokeAccess(
+            @Param("deviceId") Long deviceId,
+            @Param("userId") Long userId
+    );
 }

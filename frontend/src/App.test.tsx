@@ -190,8 +190,11 @@ it.each([
     fireEvent.click(managementLinks[0])
     expect(await screen.findByRole('button', {name: '계정 만들기'})).toBeInTheDocument()
     expect(screen.queryByRole('button', {name: '장비 등록'})).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', {name: '장비 등록'}))
-    expect(await screen.findByRole('button', {name: '장비 등록'})).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', {name: '장비 관리'}))
+    expect(await screen.findByRole('button', {name: '등록된 장비'})).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', {name: '등록하기'})).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', {name: '장비 등록'}))
+    expect(screen.getByRole('button', {name: '등록하기'})).toBeInTheDocument()
   } else {
     expect(managementLinks).toHaveLength(0)
     expect(screen.queryByRole('button', {name: '장비 등록'})).not.toBeInTheDocument()
@@ -233,38 +236,48 @@ it('관리자는 같은 계정 목록에서 등록할 장비의 소유자와 공
       return jsonResponse({id: 43, name: '등록 PC'}, 201)
     }
     if (input === '/api/devices') return jsonResponse([])
-    if (input === '/api/admin/devices') return jsonResponse([{id: 42, name: 'A방 PC'}])
+    if (input === '/api/admin/devices') return jsonResponse([
+      {id: 42, name: 'A방 PC'}, {id: 43, name: 'B방 PC'}, {id: 44, name: '공용 PC'},
+    ])
     if (input === '/api/auth/csrf') return jsonResponse(csrfToken)
-    if (input === '/api/devices/42/access') return emptyResponse()
+    if (input === '/api/admin/users/member-b/device-access') return init?.method === 'PUT'
+      ? emptyResponse()
+      : jsonResponse({ownedDeviceIds: [43], sharedDeviceIds: [42]})
     return jsonResponse(serverStatus)
   })
   renderApp('/admin/devices')
+  fireEvent.click(await screen.findByRole('button', {name: '장비 등록'}))
   const owner = await screen.findByRole('combobox', {name: '소유자'})
-  const device = await screen.findByRole('combobox', {name: '공유할 장비'})
-  const recipient = screen.getByRole('combobox', {name: '공유받을 계정'})
   expect(fetchMock.mock.calls.filter(([input]) => input === '/api/admin/users')).toHaveLength(1)
   expect(owner).toHaveTextContent('member-a')
-  expect(recipient).toHaveTextContent('member-b')
+  expect(screen.queryByRole('combobox', {name: '공유받을 계정'})).not.toBeInTheDocument()
 
   fireEvent.change(screen.getByLabelText('장비 이름'), {target: {value: '등록 PC'}})
-  fireEvent.change(screen.getByLabelText('MAC 주소'), {target: {value: '02:00:00:00:00:01'}})
+  fireEvent.change(screen.getByLabelText('MAC 주소'), {target: {value: '020000000001'}})
+  expect(screen.getByLabelText('MAC 주소')).toHaveValue('02:00:00:00:00:01')
   fireEvent.change(owner, {target: {value: 'member-a'}})
-  fireEvent.click(screen.getByRole('button', {name: '장비 등록'}))
+  fireEvent.click(screen.getByRole('button', {name: '등록하기'}))
   expect(await screen.findByText('등록 PC 등록이 완료됐습니다.')).toBeInTheDocument()
   expect(fetchMock).toHaveBeenCalledWith('/api/devices', expect.objectContaining({
     method: 'POST',
     body: JSON.stringify({name: '등록 PC', macAddress: '02:00:00:00:00:01', ownerUsername: 'member-a'}),
   }))
 
-  fireEvent.change(device, {target: {value: '42'}})
+  fireEvent.click(screen.getByRole('button', {name: '공유 권한'}))
+  const recipient = await screen.findByRole('combobox', {name: '공유받을 계정'})
   fireEvent.change(recipient, {target: {value: 'member-b'}})
-  fireEvent.click(screen.getByRole('button', {name: '접근 권한 부여'}))
+  const shared = await screen.findByRole('checkbox', {name: 'A방 PC'})
+  expect(shared).toBeChecked()
+  expect(screen.getByRole('checkbox', {name: /B방 PC/})).toBeDisabled()
+  fireEvent.click(shared)
+  fireEvent.click(screen.getByRole('checkbox', {name: '공용 PC'}))
+  fireEvent.click(screen.getByRole('button', {name: '공유 권한 저장'}))
 
-  expect(await screen.findByText('장비 접근 권한을 부여했습니다.')).toBeInTheDocument()
-  expect(fetchMock).toHaveBeenCalledWith('/api/devices/42/access', expect.objectContaining({
-    method: 'POST',
+  expect(await screen.findByText('공유 권한을 저장했습니다.')).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenCalledWith('/api/admin/users/member-b/device-access', expect.objectContaining({
+    method: 'PUT',
     headers: expect.objectContaining({[csrfToken.headerName]: csrfToken.token}),
-    body: JSON.stringify({username: 'member-b'}),
+    body: JSON.stringify({deviceIds: [44]}),
   }))
 })
 
@@ -397,6 +410,7 @@ it('관리자는 기존 장비 정보를 불러와 수정하고 공유 목록에
     if (input === '/api/auth/me') return jsonResponse(currentUser)
     if (input === '/api/admin/users') return jsonResponse(['member-a', 'member-b'])
     if (input === '/api/admin/devices') return jsonResponse([{id: 42, name: '기존 PC', wolEnabled: true, macAddress: '02:00:00:00:00:01'}])
+    if (input === '/api/admin/users/member-a/device-access') return jsonResponse({ownedDeviceIds: [], sharedDeviceIds: []})
     if (input === '/api/auth/csrf') return jsonResponse(csrfToken)
     if (input === '/api/admin/devices/42') {
       return init?.method === 'PATCH'
@@ -415,7 +429,8 @@ it('관리자는 기존 장비 정보를 불러와 수정하고 공유 목록에
   expect(form.getByLabelText('소유자')).toHaveValue('member-a')
 
   fireEvent.change(form.getByLabelText('장비 이름'), {target: {value: '수정한 PC'}})
-  fireEvent.change(form.getByLabelText('MAC 주소'), {target: {value: '02:00:00:00:00:02'}})
+  fireEvent.change(form.getByLabelText('MAC 주소'), {target: {value: '02-00-00-00-00-02'}})
+  expect(form.getByLabelText('MAC 주소')).toHaveValue('02:00:00:00:00:02')
   fireEvent.change(form.getByLabelText('소유자'), {target: {value: 'member-b'}})
   fireEvent.click(save)
 
@@ -426,7 +441,9 @@ it('관리자는 기존 장비 정보를 불러와 수정하고 공유 목록에
     body: JSON.stringify({name: '수정한 PC', macAddress: '02:00:00:00:00:02', ownerUsername: 'member-b'}),
   }))
   expect(screen.getByText('MAC 02:00:00:00:00:02')).toBeInTheDocument()
-  expect(within(screen.getByLabelText('공유할 장비')).getByRole('option', {name: '수정한 PC'})).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', {name: '공유 권한'}))
+  fireEvent.change(screen.getByRole('combobox', {name: '공유받을 계정'}), {target: {value: 'member-a'}})
+  expect(await screen.findByRole('checkbox', {name: '수정한 PC'})).toBeInTheDocument()
 })
 
 it('장비 삭제를 확인한 뒤에만 요청하고 성공하면 공유 목록에서도 제거한다', async () => {
@@ -437,14 +454,13 @@ it('장비 삭제를 확인한 뒤에만 요청하고 성공하면 공유 목록
       {id: 42, name: '삭제할 PC', wolEnabled: true},
       {id: 43, name: '다른 PC', wolEnabled: false},
     ])
+    if (input === '/api/admin/users/member-a/device-access') return jsonResponse({ownedDeviceIds: [], sharedDeviceIds: []})
     if (input === '/api/auth/csrf') return jsonResponse(csrfToken)
     if (input === '/api/admin/devices/42') return emptyResponse()
     return jsonResponse(serverStatus)
   })
   renderApp('/admin/devices')
   const remove = await screen.findByRole('button', {name: '삭제할 PC 삭제'})
-  const shareList = screen.getByLabelText('공유할 장비')
-  fireEvent.change(shareList, {target: {value: '42'}})
   fireEvent.click(remove)
   fireEvent.click(screen.getByRole('button', {name: '취소'}))
   expect(fetchMock).not.toHaveBeenCalledWith('/api/admin/devices/42', expect.anything())
@@ -458,8 +474,10 @@ it('장비 삭제를 확인한 뒤에만 요청하고 성공하면 공유 목록
     headers: expect.objectContaining({[csrfToken.headerName]: csrfToken.token}),
   }))
   expect(screen.queryByRole('button', {name: '삭제할 PC 삭제'})).not.toBeInTheDocument()
-  expect(within(shareList).queryByRole('option', {name: '삭제할 PC'})).not.toBeInTheDocument()
-  expect(shareList).toHaveValue('')
+  fireEvent.click(screen.getByRole('button', {name: '공유 권한'}))
+  fireEvent.change(screen.getByRole('combobox', {name: '공유받을 계정'}), {target: {value: 'member-a'}})
+  expect(await screen.findByRole('checkbox', {name: '다른 PC'})).toBeInTheDocument()
+  expect(screen.queryByRole('checkbox', {name: '삭제할 PC'})).not.toBeInTheDocument()
 })
 
 describe('App 인증 흐름', () => {
