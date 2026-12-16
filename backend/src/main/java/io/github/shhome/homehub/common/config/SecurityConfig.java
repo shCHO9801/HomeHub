@@ -41,6 +41,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/admin/users").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/admin/users").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/admin/devices/*/wol").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/admin/devices/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/admin/devices/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/admin/devices/*").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .formLogin(form -> form

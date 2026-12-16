@@ -1,10 +1,7 @@
 package io.github.shhome.homehub.device.service;
 
 import io.github.shhome.homehub.common.exception.BusinessException;
-import io.github.shhome.homehub.device.dto.DeviceAccessRequest;
-import io.github.shhome.homehub.device.dto.DeviceRegistrationRequest;
-import io.github.shhome.homehub.device.dto.DeviceResponse;
-import io.github.shhome.homehub.device.dto.DeviceStatus;
+import io.github.shhome.homehub.device.dto.*;
 import io.github.shhome.homehub.device.entity.Device;
 import io.github.shhome.homehub.device.repository.DeviceRepository;
 import io.github.shhome.homehub.monitoring.client.HostAgentClient;
@@ -67,7 +64,25 @@ public class DeviceService {
                 request.macAddress().toUpperCase(Locale.ROOT),
                 owner.getId()
         );
+        return saveDevice(device);
+    }
 
+    @Transactional
+    public DeviceResponse updateDevice(Long deviceId, DeviceRegistrationRequest request) {
+        var device = deviceRepository.findById(deviceId)
+                .orElseThrow(() -> new BusinessException(DEVICE_NOT_FOUND));
+        var owner = userRepository.findByUsername(request.ownerUsername().trim())
+                .orElseThrow(() -> new BusinessException(USER_NOT_FOUND));
+
+        device.updateDetails(
+                request.name().trim(),
+                request.macAddress().toUpperCase(Locale.ROOT),
+                owner.getId()
+        );
+        return saveDevice(device);
+    }
+
+    private DeviceResponse saveDevice(Device device) {
         try {
             return DeviceResponse.from(deviceRepository.saveAndFlush(device));
         } catch (DataIntegrityViolationException exception) {
@@ -92,11 +107,27 @@ public class DeviceService {
     }
 
     @Transactional(readOnly = true)
-    public List<DeviceResponse> getAllDevices() {
+    public List<AdminDeviceListResponse> getAllDevices() {
         return deviceRepository.findAll(Sort.by("id"))
                 .stream()
-                .map(DeviceResponse::from)
+                .map(AdminDeviceListResponse::from)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public AdminDeviceDetailResponse getDeviceDetail(Long deviceId) {
+        var device = deviceRepository.findById(deviceId)
+                .orElseThrow(() -> new BusinessException(DEVICE_NOT_FOUND));
+
+        var owner = userRepository.findById(device.getOwnerUserId())
+                .orElseThrow(() -> new BusinessException(USER_NOT_FOUND));
+
+        return new AdminDeviceDetailResponse(
+                device.getId(),
+                device.getName(),
+                device.getMacAddress(),
+                owner.getUsername()
+        );
     }
 
     @Transactional
@@ -120,5 +151,13 @@ public class DeviceService {
         }
 
         return device.getMacAddress();
+    }
+
+    @Transactional
+    public void deleteDevice(Long deviceId) {
+        var device = deviceRepository.findById(deviceId)
+                .orElseThrow(() -> new BusinessException(DEVICE_NOT_FOUND));
+
+        deviceRepository.delete(device);
     }
 }

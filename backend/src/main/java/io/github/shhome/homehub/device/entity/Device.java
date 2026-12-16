@@ -44,4 +44,10 @@ public class Device {
     public void setWolEnabled(boolean enabled) {
         this.wolEnabled = enabled;
     }
+
+    public void updateDetails(String name, String macAddress, Long ownerUserId) {
+        this.name = name;
+        this.macAddress = macAddress;
+        this.ownerUserId = ownerUserId;
+    }
 }
