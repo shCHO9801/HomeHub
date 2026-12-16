@@ -19,7 +19,7 @@ export default function DeviceWakeButton({device}: {device: DeviceResponse}) {
     }
 
     return (
-        <div className="grid justify-items-end gap-1">
+        <div className="grid max-w-32 shrink-0 justify-items-end gap-1 text-right">
             <button
                 type="button"
                 disabled={sending || !device.wolEnabled || device.status !== 'OFFLINE'}
@@ -29,7 +29,10 @@ export default function DeviceWakeButton({device}: {device: DeviceResponse}) {
             >
                 {sending ? '전송 중…' : '켜기'}
             </button>
-            {feedback && <p role={feedback.failed ? 'alert' : 'status'}>{feedback.message}</p>}
+            {!device.wolEnabled && device.status === 'OFFLINE' && (
+                <p className="text-xs text-slate-600">WOL 설정 꺼짐</p>
+            )}
+            {feedback && <p className="text-xs" role={feedback.failed ? 'alert' : 'status'}>{feedback.message}</p>}
         </div>
     )
 }

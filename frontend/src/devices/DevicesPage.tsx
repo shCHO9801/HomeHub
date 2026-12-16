@@ -34,8 +34,8 @@ export default function DevicesPage() {
     }, [refreshCount])
 
     return (
-        <section className="rounded-2xl border border-slate-200 bg-white p-6">
-            <div className="mb-4 flex items-center justify-between gap-3">
+        <section className="mx-auto max-w-3xl">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-xl font-semibold">내 장비</h2>
                 <button
                     type="button"
@@ -45,7 +45,7 @@ export default function DevicesPage() {
                         setFailed(false)
                         setRefreshCount((count) => count + 1)
                     }}
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-50"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:opacity-50"
                 >
                     상태 새로고침
                 </button>
@@ -58,17 +58,19 @@ export default function DevicesPage() {
             ) : devices.length === 0 ? (
                 <p>접근할 수 있는 장비가 없습니다.</p>
             ) : (
-                <ul className="divide-y divide-slate-200">
+                <ul className="grid gap-3 sm:grid-cols-2">
                     {devices.map((device) => {
                         const status = deviceStatuses[device.status] ?? deviceStatuses.UNKNOWN
 
                         return (
-                            <li key={device.id} className="flex items-center justify-between gap-3 py-3">
-                                <span>{device.name}</span>
-                                <span className="inline-flex items-center gap-2 text-sm text-slate-600">
-                                    <span aria-hidden="true" className={`size-2 rounded-full ${status.dotClass}`} />
-                                    {status.label}
-                                </span>
+                            <li key={device.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+                                <div className="min-w-0">
+                                    <p className="font-medium wrap-break-word">{device.name}</p>
+                                    <span className="mt-1 inline-flex items-center gap-2 text-sm text-slate-600">
+                                        <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${status.dotClass}`} />
+                                        {status.label}
+                                    </span>
+                                </div>
                                 <DeviceWakeButton device={device}/>
                             </li>
                         )
