@@ -18,16 +18,14 @@ export default function DeviceWakeButton({device}: {device: DeviceResponse}) {
         }
     }
 
-    if (!device.wolEnabled) return null
-
     return (
         <div className="grid justify-items-end gap-1">
             <button
                 type="button"
-                disabled={sending || device.status !== 'OFFLINE'}
+                disabled={sending || !device.wolEnabled || device.status !== 'OFFLINE'}
                 onClick={() => void handleWake()}
                 aria-label={`${device.name} 켜기`}
-                className="rounded-lg bg-slate-900 px-3 py-2 text-sm text-white disabled:opacity-50"
+                className="rounded-lg bg-slate-900 px-3 py-2 text-sm whitespace-nowrap text-white disabled:bg-slate-100 disabled:text-slate-500"
             >
                 {sending ? '전송 중…' : '켜기'}
             </button>

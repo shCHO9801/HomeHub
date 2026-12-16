@@ -361,7 +361,7 @@ it('WOL을 허용한 오프라인 장비만 켜기 요청을 보낼 수 있다',
   expect(wake).toBeEnabled()
   expect(screen.getByRole('button', {name: '온라인 PC 켜기'})).toBeDisabled()
   expect(screen.getByRole('button', {name: '상태 미확인 PC 켜기'})).toBeDisabled()
-  expect(screen.queryByRole('button', {name: 'WOL 미설정 PC 켜기'})).not.toBeInTheDocument()
+  expect(screen.getByRole('button', {name: 'WOL 미설정 PC 켜기'})).toBeDisabled()
 
   fireEvent.click(wake)
   expect(await screen.findByText('켜기 요청을 보냈습니다.')).toBeInTheDocument()
