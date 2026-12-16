@@ -3,6 +3,8 @@ import {getCsrfToken} from '../auth/api'
 export type DeviceResponse = {
     id: number
     name: string
+    wolEnabled: boolean
+    status: 'ONLINE' | 'OFFLINE' | 'UNKNOWN'
 }
 
 export async function getDevices(): Promise<DeviceResponse[]> {
@@ -46,7 +48,9 @@ export async function registerDevice(
     })
 
     if (!response.ok) {
-        throw new Error('장비를 등록하지 못했습니다.')
+        throw new Error(response.status === 409
+            ? '이미 등록된 MAC 주소입니다.'
+            : '장비를 등록하지 못했습니다.')
     }
 
     return response.json()
@@ -69,5 +73,37 @@ export async function grantDeviceAccess(
 
     if (!response.ok) {
         throw new Error('장비 접근 권한을 부여하지 못했습니다.')
+    }
+}
+
+export async function updateDeviceWol(deviceId: number, enabled: boolean): Promise<void> {
+    const csrf = await getCsrfToken()
+    const response = await fetch(`/api/admin/devices/${deviceId}/wol`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: {
+            'Content-Type': 'application/json',
+            [csrf.headerName]: csrf.token,
+        },
+        body: JSON.stringify({enabled}),
+    })
+
+    if (!response.ok) {
+        throw new Error('WOL 설정을 변경하지 못했습니다.')
+    }
+}
+
+export async function wakeDevice(deviceId: number): Promise<void> {
+    const csrf = await getCsrfToken()
+    const response = await fetch(`/api/devices/${deviceId}/wake`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+            [csrf.headerName]: csrf.token,
+        },
+    })
+
+    if (!response.ok) {
+        throw new Error('장비 켜기 요청을 보내지 못했습니다.')
     }
 }

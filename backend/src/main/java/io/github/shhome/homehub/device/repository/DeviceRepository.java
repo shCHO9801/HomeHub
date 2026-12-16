@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface DeviceRepository extends JpaRepository<Device, Long> {
 
@@ -31,4 +32,23 @@ public interface DeviceRepository extends JpaRepository<Device, Long> {
         ON DUPLICATE KEY UPDATE user_id = VALUES(user_id)
         """, nativeQuery = true)
     void grantAccess(@Param("deviceId") Long deviceId, @Param("userId") Long userId);
+
+    @Query(value = """
+        SELECT d.*
+        FROM devices d
+        WHERE d.id = :deviceId
+          AND (
+              d.owner_user_id = :userId
+              OR EXISTS (
+                  SELECT 1
+                  FROM device_access da
+                  WHERE da.device_id = d.id
+                    AND da.user_id = :userId
+              )
+          )
+        """, nativeQuery = true)
+    Optional<Device> findAccessibleDevice(
+            @Param("deviceId") Long deviceId,
+            @Param("userId") Long userId
+    );
 }

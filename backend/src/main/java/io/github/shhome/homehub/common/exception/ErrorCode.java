@@ -50,6 +50,18 @@ public enum ErrorCode {
             "이미 존재하는 사용자명입니다."
     ),
 
+    DEVICE_MAC_ALREADY_EXISTS(
+            HttpStatus.CONFLICT,
+            "DEVICE_409_02",
+            "이미 등록된 MAC 주소입니다."
+    ),
+
+    DEVICE_WOL_DISABLED(
+            HttpStatus.CONFLICT,
+            "DEVICE_409_01",
+            "이 장비는 원격으로 켤 수 없습니다."
+    ),
+
     INTERNAL_SERVER_ERROR(
             HttpStatus.INTERNAL_SERVER_ERROR,
             "COMMON_500",

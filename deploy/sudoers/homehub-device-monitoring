@@ -1,0 +1,1 @@
+homehub-agent ALL=(root) NOPASSWD: /usr/sbin/arp-scan --quiet --interface=enp2s0 --localnet
