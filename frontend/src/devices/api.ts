@@ -19,7 +19,9 @@ export async function getDevices(): Promise<DeviceResponse[]> {
     return response.json()
 }
 
-export async function getAdminDevices(): Promise<DeviceResponse[]> {
+export type AdminDevice = DeviceResponse & {macAddress: string}
+
+export async function getAdminDevices(): Promise<AdminDevice[]> {
     const response = await fetch('/api/admin/devices', {credentials: 'include'})
     if (!response.ok) {
         throw new Error('관리자 장비 목록을 불러오지 못했습니다.')
@@ -31,6 +33,35 @@ type DeviceRegistrationRequest = {
     name: string
     macAddress: string
     ownerUsername: string
+}
+
+export type AdminDeviceDetail = DeviceRegistrationRequest & {id: number}
+
+export async function getAdminDeviceDetail(deviceId: number): Promise<AdminDeviceDetail> {
+    const response = await fetch(`/api/admin/devices/${deviceId}`, {credentials: 'include'})
+    if (!response.ok) {
+        throw new Error('장비 상세 정보를 불러오지 못했습니다.')
+    }
+    return response.json()
+}
+
+export async function updateDevice(deviceId: number, request: DeviceRegistrationRequest): Promise<DeviceResponse> {
+    const csrf = await getCsrfToken()
+    const response = await fetch(`/api/admin/devices/${deviceId}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: {
+            'Content-Type': 'application/json',
+            [csrf.headerName]: csrf.token,
+        },
+        body: JSON.stringify(request),
+    })
+    if (!response.ok) {
+        throw new Error(response.status === 409
+            ? '이미 등록된 MAC 주소입니다.'
+            : '장비를 수정하지 못했습니다.')
+    }
+    return response.json()
 }
 
 export async function registerDevice(
@@ -73,6 +104,18 @@ export async function grantDeviceAccess(
 
     if (!response.ok) {
         throw new Error('장비 접근 권한을 부여하지 못했습니다.')
+    }
+}
+
+export async function deleteDevice(deviceId: number): Promise<void> {
+    const csrf = await getCsrfToken()
+    const response = await fetch(`/api/admin/devices/${deviceId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: {[csrf.headerName]: csrf.token},
+    })
+    if (!response.ok) {
+        throw new Error('장비를 삭제하지 못했습니다.')
     }
 }
 

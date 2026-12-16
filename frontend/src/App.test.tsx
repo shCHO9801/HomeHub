@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -390,6 +390,76 @@ it('상태를 새로고침하면 온라인이 된 장비의 켜기 버튼을 비
   expect(await screen.findByRole('button', {name: '테스트 PC 켜기'})).toBeDisabled()
   expect(screen.getByText('테스트 PC').closest('li')).toHaveTextContent('온라인')
   expect(refresh).toBeEnabled()
+})
+
+it('관리자는 기존 장비 정보를 불러와 수정하고 공유 목록에서 바뀐 이름을 확인한다', async () => {
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    if (input === '/api/auth/me') return jsonResponse(currentUser)
+    if (input === '/api/admin/users') return jsonResponse(['member-a', 'member-b'])
+    if (input === '/api/admin/devices') return jsonResponse([{id: 42, name: '기존 PC', wolEnabled: true, macAddress: '02:00:00:00:00:01'}])
+    if (input === '/api/auth/csrf') return jsonResponse(csrfToken)
+    if (input === '/api/admin/devices/42') {
+      return init?.method === 'PATCH'
+        ? jsonResponse({id: 42, name: '수정한 PC', wolEnabled: true})
+        : jsonResponse({id: 42, name: '기존 PC', macAddress: '02:00:00:00:00:01', ownerUsername: 'member-a'})
+    }
+    return jsonResponse(serverStatus)
+  })
+  renderApp('/admin/devices')
+  fireEvent.click(await screen.findByRole('button', {name: '기존 PC 수정'}))
+  expect(screen.getByText('MAC 02:00:00:00:00:01')).toBeInTheDocument()
+  const save = await screen.findByRole('button', {name: '변경 저장'})
+  const form = within(save.closest('form')!)
+  expect(form.getByLabelText('장비 이름')).toHaveValue('기존 PC')
+  expect(form.getByLabelText('MAC 주소')).toHaveValue('02:00:00:00:00:01')
+  expect(form.getByLabelText('소유자')).toHaveValue('member-a')
+
+  fireEvent.change(form.getByLabelText('장비 이름'), {target: {value: '수정한 PC'}})
+  fireEvent.change(form.getByLabelText('MAC 주소'), {target: {value: '02:00:00:00:00:02'}})
+  fireEvent.change(form.getByLabelText('소유자'), {target: {value: 'member-b'}})
+  fireEvent.click(save)
+
+  expect(await screen.findByText('수정한 PC 수정이 완료됐습니다.')).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenCalledWith('/api/admin/devices/42', expect.objectContaining({
+    method: 'PATCH',
+    headers: expect.objectContaining({[csrfToken.headerName]: csrfToken.token}),
+    body: JSON.stringify({name: '수정한 PC', macAddress: '02:00:00:00:00:02', ownerUsername: 'member-b'}),
+  }))
+  expect(screen.getByText('MAC 02:00:00:00:00:02')).toBeInTheDocument()
+  expect(within(screen.getByLabelText('공유할 장비')).getByRole('option', {name: '수정한 PC'})).toBeInTheDocument()
+})
+
+it('장비 삭제를 확인한 뒤에만 요청하고 성공하면 공유 목록에서도 제거한다', async () => {
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (input === '/api/auth/me') return jsonResponse(currentUser)
+    if (input === '/api/admin/users') return jsonResponse(['member-a'])
+    if (input === '/api/admin/devices') return jsonResponse([
+      {id: 42, name: '삭제할 PC', wolEnabled: true},
+      {id: 43, name: '다른 PC', wolEnabled: false},
+    ])
+    if (input === '/api/auth/csrf') return jsonResponse(csrfToken)
+    if (input === '/api/admin/devices/42') return emptyResponse()
+    return jsonResponse(serverStatus)
+  })
+  renderApp('/admin/devices')
+  const remove = await screen.findByRole('button', {name: '삭제할 PC 삭제'})
+  const shareList = screen.getByLabelText('공유할 장비')
+  fireEvent.change(shareList, {target: {value: '42'}})
+  fireEvent.click(remove)
+  fireEvent.click(screen.getByRole('button', {name: '취소'}))
+  expect(fetchMock).not.toHaveBeenCalledWith('/api/admin/devices/42', expect.anything())
+
+  fireEvent.click(remove)
+  fireEvent.click(screen.getByRole('button', {name: '장비 삭제'}))
+
+  expect(await screen.findByText('삭제할 PC 장비를 삭제했습니다.')).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenCalledWith('/api/admin/devices/42', expect.objectContaining({
+    method: 'DELETE',
+    headers: expect.objectContaining({[csrfToken.headerName]: csrfToken.token}),
+  }))
+  expect(screen.queryByRole('button', {name: '삭제할 PC 삭제'})).not.toBeInTheDocument()
+  expect(within(shareList).queryByRole('option', {name: '삭제할 PC'})).not.toBeInTheDocument()
+  expect(shareList).toHaveValue('')
 })
 
 describe('App 인증 흐름', () => {

@@ -28,6 +28,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -54,6 +55,140 @@ class DeviceIntegrationTest {
 
     @MockitoBean
     private HostAgentClient hostAgentClient;
+
+    @Test
+    @Transactional
+    @DisplayName("관리자가 장비를 삭제하면 공유 권한도 함께 삭제되고 사용자 계정은 유지된다")
+    void onlyAdminCanDeleteDeviceAndItsShares() throws Exception {
+        jdbc.update("""
+                INSERT INTO users (username, password_hash, role)
+                VALUES ('delete-test-owner', 'unused', 'MEMBER'),
+                       ('delete-test-recipient', 'unused', 'MEMBER')
+                """);
+        jdbc.update("""
+                INSERT INTO devices (name, mac_address, owner_user_id)
+                SELECT '삭제 테스트 PC', '02:00:00:00:00:E5', id
+                FROM users WHERE username = 'delete-test-owner'
+                """);
+        Long deviceId = jdbc.queryForObject(
+                "SELECT id FROM devices WHERE mac_address = '02:00:00:00:00:E5'", Long.class);
+        jdbc.update("""
+                INSERT INTO device_access (device_id, user_id)
+                SELECT ?, id FROM users WHERE username = 'delete-test-recipient'
+                """, deviceId);
+        String endpoint = "/api/admin/devices/{deviceId}";
+        String devicesCount = "SELECT COUNT(*) FROM devices WHERE id = ?";
+        String sharesCount = "SELECT COUNT(*) FROM device_access WHERE device_id = ?";
+
+        mockMvc.perform(delete(endpoint, deviceId)
+                        .with(user("delete-test-owner").roles("MEMBER"))
+                        .with(csrf()))
+                .andExpect(status().isForbidden());
+        assertEquals(1L, jdbc.queryForObject(devicesCount, Long.class, deviceId));
+        assertEquals(1L, jdbc.queryForObject(sharesCount, Long.class, deviceId));
+
+        mockMvc.perform(delete(endpoint, deviceId)
+                        .with(user("device-test-admin").roles("ADMIN"))
+                        .with(csrf()))
+                .andExpect(status().isNoContent());
+        entityManager.flush();
+        assertEquals(0L, jdbc.queryForObject(devicesCount, Long.class, deviceId));
+        assertEquals(0L, jdbc.queryForObject(sharesCount, Long.class, deviceId));
+        assertEquals(2L, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM users
+                WHERE username IN ('delete-test-owner', 'delete-test-recipient')
+                """, Long.class));
+
+        mockMvc.perform(delete(endpoint, deviceId)
+                        .with(user("device-test-admin").roles("ADMIN"))
+                        .with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(DEVICE_NOT_FOUND.getCode()));
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("관리자만 장비의 MAC 주소와 소유자를 상세 조회할 수 있다")
+    void onlyAdminCanGetDeviceDetails() throws Exception {
+        jdbc.update("""
+                INSERT INTO users (username, password_hash, role)
+                VALUES ('detail-test-owner', 'unused', 'MEMBER')
+                """);
+        String macAddress = "02:00:00:00:00:E4";
+        jdbc.update("""
+                INSERT INTO devices (name, mac_address, owner_user_id)
+                SELECT '상세 조회 PC', ?, id FROM users WHERE username = 'detail-test-owner'
+                """, macAddress);
+        Long deviceId = jdbc.queryForObject(
+                "SELECT id FROM devices WHERE mac_address = ?", Long.class, macAddress);
+        String endpoint = "/api/admin/devices/{deviceId}";
+
+        mockMvc.perform(get(endpoint, deviceId).with(user("device-test-admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(deviceId))
+                .andExpect(jsonPath("$.name").value("상세 조회 PC"))
+                .andExpect(jsonPath("$.macAddress").value(macAddress))
+                .andExpect(jsonPath("$.ownerUsername").value("detail-test-owner"));
+
+        mockMvc.perform(get(endpoint, deviceId).with(user("detail-test-owner").roles("MEMBER")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.macAddress").doesNotExist())
+                .andExpect(jsonPath("$.ownerUsername").doesNotExist());
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("관리자만 장비를 수정할 수 있고 다른 장비의 MAC 주소는 사용할 수 없다")
+    void onlyAdminCanUpdateDeviceAndMacMustRemainUnique() throws Exception {
+        jdbc.update("""
+                INSERT INTO users (username, password_hash, role)
+                VALUES ('edit-test-owner', 'unused', 'MEMBER'),
+                       ('edit-test-new-owner', 'unused', 'MEMBER')
+                """);
+        jdbc.update("""
+                INSERT INTO devices (name, mac_address, owner_user_id)
+                SELECT '기존 PC', '02:00:00:00:00:E1', id FROM users WHERE username = 'edit-test-owner'
+                UNION ALL
+                SELECT '다른 PC', '02:00:00:00:00:E2', id FROM users WHERE username = 'edit-test-owner'
+                """);
+        Long deviceId = jdbc.queryForObject(
+                "SELECT id FROM devices WHERE mac_address = '02:00:00:00:00:E1'", Long.class);
+        String endpoint = "/api/admin/devices/{deviceId}";
+        String body = """
+                {"name":"수정한 PC","macAddress":"02:00:00:00:00:e3","ownerUsername":"edit-test-new-owner"}
+                """;
+
+        mockMvc.perform(patch(endpoint, deviceId)
+                        .with(user("edit-test-owner").roles("MEMBER"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(patch(endpoint, deviceId)
+                        .with(user("device-test-admin").roles("ADMIN"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(deviceId))
+                .andExpect(jsonPath("$.name").value("수정한 PC"));
+
+        assertEquals("02:00:00:00:00:E3", jdbc.queryForObject(
+                "SELECT mac_address FROM devices WHERE id = ?", String.class, deviceId));
+        assertEquals("edit-test-new-owner", jdbc.queryForObject("""
+                SELECT u.username FROM devices d JOIN users u ON u.id = d.owner_user_id
+                WHERE d.id = ?
+                """, String.class, deviceId));
+
+        mockMvc.perform(patch(endpoint, deviceId)
+                        .with(user("device-test-admin").roles("ADMIN"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body.replace("00:e3", "00:e2")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DEVICE_409_02"));
+    }
 
     @Test
     @Transactional
@@ -135,12 +270,12 @@ class DeviceIntegrationTest {
         mockMvc.perform(get("/api/devices").with(user("device-test-owner").roles("MEMBER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].name", containsInAnyOrder("테스트 PC")))
-                .andExpect(jsonPath("$[0].status").value("UNKNOWN"));
+                .andExpect(jsonPath("$[0].status").value("UNKNOWN"))
+                .andExpect(jsonPath("$[*].macAddress").isEmpty());
 
         mockMvc.perform(get("/api/admin/devices").with(user("device-test-admin").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].name", hasItem("테스트 PC")))
-                .andExpect(jsonPath("$[*].macAddress").isEmpty());
+                .andExpect(jsonPath("$[?(@.name == '테스트 PC')].macAddress", hasItem("02:00:00:00:00:0C")));
 
         mockMvc.perform(post("/api/devices")
                         .with(user("device-test-admin").roles("ADMIN"))
