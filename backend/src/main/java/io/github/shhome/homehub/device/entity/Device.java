@@ -25,6 +25,9 @@ public class Device {
     @Column(name = "owner_user_id", nullable = false)
     private Long ownerUserId;
 
+    @Column(name = "wol_enabled", nullable = false)
+    private boolean wolEnabled;
+
     protected Device() {
     }
 
@@ -36,5 +39,9 @@ public class Device {
 
     public static Device of(String name, String macAddress, Long ownerUserId) {
         return new Device(name, macAddress, ownerUserId);
+    }
+
+    public void setWolEnabled(boolean enabled) {
+        this.wolEnabled = enabled;
     }
 }

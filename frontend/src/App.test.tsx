@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -282,6 +282,113 @@ it.each([
   expect(await screen.findByText(message)).toBeInTheDocument()
   expect(screen.queryByRole('button', {name: '장비 등록'})).not.toBeInTheDocument()
   expect(screen.queryByRole('button', {name: '접근 권한 부여'})).not.toBeInTheDocument()
+})
+
+it.each([204, 503])('WOL 저장 요청의 응답이 %s이면 성공한 설정만 화면에 반영한다', async (status) => {
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (input === '/api/auth/me') return jsonResponse(currentUser)
+    if (input === '/api/admin/users') return jsonResponse(['member-a'])
+    if (input === '/api/admin/devices') {
+      return jsonResponse([
+        {id: 42, name: 'A방 PC', wolEnabled: false},
+        {id: 43, name: 'B방 PC', wolEnabled: false},
+      ])
+    }
+    if (input === '/api/auth/csrf') return jsonResponse(csrfToken)
+    if (input === '/api/admin/devices/42/wol') return emptyResponse(status)
+    return jsonResponse(serverStatus)
+  })
+  renderApp('/admin/devices')
+
+  const toggle = await screen.findByRole('switch', {name: 'A방 PC WOL'})
+  expect(toggle).not.toBeChecked()
+  fireEvent.click(toggle)
+  expect(toggle).toBeDisabled()
+  await waitFor(() => expect(toggle).toBeEnabled())
+
+  expect(fetchMock).toHaveBeenCalledWith('/api/admin/devices/42/wol', expect.objectContaining({
+    method: 'PATCH',
+    headers: expect.objectContaining({[csrfToken.headerName]: csrfToken.token}),
+    body: JSON.stringify({enabled: true}),
+  }))
+  expect(screen.getByRole('switch', {name: 'B방 PC WOL'})).not.toBeChecked()
+  if (status === 204) {
+    expect(toggle).toBeChecked()
+  } else {
+    expect(toggle).not.toBeChecked()
+    expect(screen.getByText('WOL 설정을 변경하지 못했습니다.')).toBeInTheDocument()
+  }
+})
+
+it('내 장비에서 온라인, 응답 없음, 상태 확인 불가를 구분해 표시한다', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (input === '/api/auth/me') return jsonResponse(currentUser)
+    if (input === '/api/devices') {
+      return jsonResponse([
+        {id: 1, name: 'A방 PC', status: 'ONLINE'},
+        {id: 2, name: 'B방 PC', status: 'OFFLINE'},
+        {id: 3, name: 'NAS', status: 'UNKNOWN'},
+      ])
+    }
+    return jsonResponse(serverStatus)
+  })
+  renderApp('/devices')
+
+  expect(await screen.findByText('A방 PC')).toBeInTheDocument()
+  expect(screen.getByText('A방 PC').closest('li')).toHaveTextContent('온라인')
+  expect(screen.getByText('B방 PC').closest('li')).toHaveTextContent('응답 없음')
+  expect(screen.getByText('상태 확인 불가').closest('li')).toHaveTextContent('NAS')
+})
+
+it('WOL을 허용한 오프라인 장비만 켜기 요청을 보낼 수 있다', async () => {
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (input === '/api/auth/me') return jsonResponse(currentUser)
+    if (input === '/api/auth/csrf') return jsonResponse(csrfToken)
+    if (input === '/api/devices/2/wake') return emptyResponse()
+    if (input === '/api/devices') {
+      return jsonResponse([
+        {id: 1, name: '온라인 PC', status: 'ONLINE', wolEnabled: true},
+        {id: 2, name: '오프라인 PC', status: 'OFFLINE', wolEnabled: true},
+        {id: 3, name: '상태 미확인 PC', status: 'UNKNOWN', wolEnabled: true},
+        {id: 4, name: 'WOL 미설정 PC', status: 'OFFLINE', wolEnabled: false},
+      ])
+    }
+    return jsonResponse(serverStatus)
+  })
+  renderApp('/devices')
+
+  const wake = await screen.findByRole('button', {name: '오프라인 PC 켜기'})
+  expect(wake).toBeEnabled()
+  expect(screen.getByRole('button', {name: '온라인 PC 켜기'})).toBeDisabled()
+  expect(screen.getByRole('button', {name: '상태 미확인 PC 켜기'})).toBeDisabled()
+  expect(screen.queryByRole('button', {name: 'WOL 미설정 PC 켜기'})).not.toBeInTheDocument()
+
+  fireEvent.click(wake)
+  expect(await screen.findByText('켜기 요청을 보냈습니다.')).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenCalledWith('/api/devices/2/wake', expect.objectContaining({
+    method: 'POST',
+    headers: expect.objectContaining({[csrfToken.headerName]: csrfToken.token}),
+  }))
+})
+
+it('상태를 새로고침하면 온라인이 된 장비의 켜기 버튼을 비활성화한다', async () => {
+  let status = 'OFFLINE'
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (input === '/api/auth/me') return jsonResponse(currentUser)
+    if (input === '/api/devices') return jsonResponse([{id: 2, name: '테스트 PC', status, wolEnabled: true}])
+    return jsonResponse(serverStatus)
+  })
+  renderApp('/devices')
+
+  expect(await screen.findByRole('button', {name: '테스트 PC 켜기'})).toBeEnabled()
+  status = 'ONLINE'
+  const refresh = screen.getByRole('button', {name: '상태 새로고침'})
+  fireEvent.click(refresh)
+  expect(refresh).toBeDisabled()
+
+  expect(await screen.findByRole('button', {name: '테스트 PC 켜기'})).toBeDisabled()
+  expect(screen.getByText('테스트 PC').closest('li')).toHaveTextContent('온라인')
+  expect(refresh).toBeEnabled()
 })
 
 describe('App 인증 흐름', () => {

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+/usr/bin/sudo -n /usr/sbin/arp-scan --quiet --interface=enp2s0 --localnet
+
+host_ip=$(ip -o -4 addr show dev enp2s0 scope global |
+  awk 'NR == 1 { split($4, addr, "/"); print addr[1] }')
+read -r host_mac < /sys/class/net/enp2s0/address
+
+printf '%s\t%s\n' "$host_ip" "$host_mac"

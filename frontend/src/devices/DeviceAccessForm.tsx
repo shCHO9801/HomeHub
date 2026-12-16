@@ -1,5 +1,6 @@
 import {useEffect, useState, type SubmitEvent} from 'react'
 import {getAdminDevices, grantDeviceAccess, type DeviceResponse} from './api'
+import DeviceWolToggle from './DeviceWolToggle'
 
 export default function DeviceAccessForm({usernames, registrationCount}: {
     usernames: string[]
@@ -50,6 +51,24 @@ export default function DeviceAccessForm({usernames, registrationCount}: {
 
     return (
         <section className="border-t border-slate-200 pt-6">
+            {!loadFailed && devices !== null && devices.length > 0 && (
+                <section className="mb-6">
+                    <h2 className="mb-3 text-xl font-semibold">장비별 WOL 설정</h2>
+                    <div className="divide-y divide-slate-200">
+                        {devices.map((device) => (
+                            <DeviceWolToggle
+                                key={device.id}
+                                device={device}
+                                onChanged={(deviceId, enabled) => {
+                                    setDevices((current) => current?.map((item) =>
+                                        item.id === deviceId ? {...item, wolEnabled: enabled} : item,
+                                    ) ?? null)
+                                }}
+                            />
+                        ))}
+                    </div>
+                </section>
+            )}
             <h2 className="mb-3 text-xl font-semibold">장비 공유</h2>
             {loadFailed ? (
                 <p role="alert">관리자 장비 목록을 불러오지 못했습니다.</p>

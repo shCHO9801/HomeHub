@@ -15,3 +15,6 @@ homehub:
   port:
     status-command: ${PORT_STATUS_COMMAND:/usr/local/libexec/homehub-port-status}
     command-timeout: ${PORT_COMMAND_TIMEOUT:3s}
+  device:
+    status-command: ${DEVICE_STATUS_COMMAND:/usr/local/libexec/homehub-device-status}
+    command-timeout: ${DEVICE_STATUS_COMMAND_TIMEOUT:3s}
