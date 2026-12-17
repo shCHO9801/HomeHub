@@ -1,1 +1,9 @@
 @import "tailwindcss";
+/* One row equals the width of one column on both mobile and desktop. */
+.dashboard-widget-grid {
+    grid-auto-rows: calc((100cqw - 1.125rem) / 4);
+}
+
+.dashboard-widget-preview {
+    height: calc((100cqw - 1.125rem) / 4);
+}

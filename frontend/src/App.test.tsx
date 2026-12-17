@@ -148,6 +148,8 @@ function mockAuthenticatedDashboard(
         return jsonResponse(currentUser)
       }
 
+      if (url === '/api/dashboard/board') return jsonResponse({tiles: null})
+
       if (url === '/api/monitoring/alerts') {
         return jsonResponse(alertSummary)
       }
@@ -765,6 +767,117 @@ it('홈에서 장비를 깨우고 포트 검색을 페이지 이동 없이 연�
     Reflect.deleteProperty(dialogPrototype, 'showModal')
     Reflect.deleteProperty(dialogPrototype, 'close')
   }
+})
+
+it('크기와 빈칸을 포함한 보드를 저장하고 다시 열면 같은 위치가 유지된다', async () => {
+  let saved: unknown = null
+  const fetchMock = mockAuthenticatedDashboard(normalAlertSummary)
+  const defaultFetch = fetchMock.getMockImplementation()!
+  fetchMock.mockImplementation((input, init) => {
+    if (input === '/api/dashboard/board') {
+      if (init?.method === 'PUT') {
+        saved = JSON.parse(String(init.body)).tiles
+        return Promise.resolve(emptyResponse())
+      }
+      return Promise.resolve(jsonResponse({tiles: saved}))
+    }
+    if (input === '/api/devices') {
+      return Promise.resolve(jsonResponse([{id: 10, name: '작업 PC', status: 'OFFLINE', wolEnabled: true}]))
+    }
+    if (input === '/api/auth/csrf') return Promise.resolve(jsonResponse(csrfToken))
+    return defaultFetch(input, init)
+  })
+
+  const app = renderApp()
+  await screen.findByRole('button', {name: '작업 PC 켜기'})
+  fireEvent.click(screen.getByRole('button', {name: '보드 편집'}))
+  const grid = within(screen.getByRole('list', {name: '편집 중인 위젯'}))
+  fireEvent.click(grid.getByRole('button', {name: '미니 PC 이동'}))
+  expect(grid.getByRole('button', {name: '2행 1열'})).toBeDisabled()
+  expect(grid.getByRole('button', {name: '4행 4열'})).toBeDisabled()
+  fireEvent.click(grid.getByRole('button', {name: '4행 2열'}))
+  expect(grid.getByRole('button', {name: 'NAS 이동'}).closest('li')).toHaveStyle({gridRow: '1'})
+
+  fireEvent.click(screen.getByRole('button', {name: '위젯 추가'}))
+  fireEvent.click(screen.getByRole('button', {name: '링크 추가'}))
+  fireEvent.change(screen.getByRole('textbox', {name: '바로가기 이름'}), {target: {value: 'DSM'}})
+  fireEvent.change(screen.getByRole('textbox', {name: '바로가기 주소'}), {target: {value: 'nas.example.com/'}})
+  fireEvent.click(screen.getByRole('button', {name: '링크 위젯 생성'}))
+  expect(screen.queryByRole('region', {name: '추가할 위젯'})).not.toBeInTheDocument()
+  expect(grid.getByRole('button', {name: 'DSM 이동'}).closest('li')).toHaveStyle({gridColumn: '1 / span 1', gridRow: '1'})
+  fireEvent.click(screen.getByRole('button', {name: '편집 완료'}))
+
+  await screen.findByRole('link', {name: /DSM/})
+  expect(fetchMock).toHaveBeenCalledWith('/api/dashboard/board', expect.objectContaining({
+    method: 'PUT',
+    headers: expect.objectContaining({[csrfToken.headerName]: csrfToken.token}),
+  }))
+  expect(saved).toEqual(expect.arrayContaining([
+    {type: 'LINK', label: 'DSM', url: 'https://nas.example.com/', cell: 0, width: 1},
+    {type: 'WIDGET', widget: 'SERVER', cell: 13, width: 2},
+    {type: 'WIDGET', widget: 'NAS', cell: 2, width: 2},
+  ]))
+
+  app.unmount()
+  renderApp()
+  const dsm = await screen.findByRole('link', {name: /DSM/})
+  expect(dsm.closest('li')).toHaveStyle({gridColumn: '1 / span 1', gridRow: '1'})
+  expect(screen.getByRole('button', {name: /^미니 PC/}).closest('li')).toHaveStyle({gridColumn: '2 / span 2', gridRow: '4'})
+  await screen.findByRole('button', {name: '작업 PC 켜기'})
+  fireEvent.click(screen.getByRole('button', {name: '보드 편집'}))
+  fireEvent.click(screen.getByRole('button', {name: 'DSM 이동'}))
+  fireEvent.click(screen.getByRole('button', {name: '위젯 제거'}))
+  fireEvent.click(screen.getByRole('button', {name: '편집 취소'}))
+  expect(screen.getByRole('link', {name: /DSM/})).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', {name: '보드 편집'}))
+  fireEvent.click(screen.getByRole('button', {name: 'DSM 이동'}))
+  fireEvent.click(screen.getByRole('button', {name: '위젯 제거'}))
+  fireEvent.click(screen.getByRole('button', {name: '위젯 추가'}))
+  const cpuPreview = screen.getByRole('button', {name: 'NAS CPU 1×1 가져오기'})
+  expect(within(cpuPreview).getByRole('img', {name: /^CPU/})).toBeInTheDocument()
+  fireEvent.click(cpuPreview)
+  const edited = within(screen.getByRole('list', {name: '편집 중인 위젯'}))
+  expect(screen.queryByRole('region', {name: '추가할 위젯'})).not.toBeInTheDocument()
+  fireEvent.click(edited.getByRole('button', {name: 'NAS CPU 이동'}))
+  fireEvent.click(screen.getByRole('button', {name: '편집 완료'}))
+  await screen.findByRole('button', {name: /^NAS CPU/})
+  expect(saved).toEqual(expect.arrayContaining([
+    {type: 'LINK', label: 'DSM', url: 'https://nas.example.com/', inLibrary: true},
+    {type: 'WIDGET', widget: 'NAS', metric: 'CPU', cell: 0, width: 1},
+  ]))
+  expect(screen.queryByRole('link', {name: /DSM/})).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', {name: '보드 편집'}))
+  fireEvent.click(screen.getByRole('button', {name: '위젯 추가'}))
+  expect(screen.getByRole('button', {name: 'DSM 1×1 가져오기'})).toBeInTheDocument()
+  expect(screen.queryByRole('button', {name: 'NAS CPU 1×1 가져오기'})).not.toBeInTheDocument()
+})
+
+it('보드가 가득 차면 위젯을 추가하지 않고 목록을 열어 둔다', async () => {
+  const fetchMock = mockAuthenticatedDashboard(normalAlertSummary)
+  const defaultFetch = fetchMock.getMockImplementation()!
+  fetchMock.mockImplementation((input, init) => {
+    if (input === '/api/devices') return Promise.resolve(jsonResponse([]))
+    if (input === '/api/dashboard/board') {
+      return Promise.resolve(jsonResponse({
+        tiles: Array.from({length: 50}, (_, cell) => ({
+          type: 'LINK', label: `링크 ${cell}`, url: 'https://example.com/', cell, width: 1,
+        })),
+      }))
+    }
+    return defaultFetch(input, init)
+  })
+
+  renderApp()
+  await screen.findByRole('link', {name: /^링크 0/})
+  const edit = screen.getByRole('button', {name: '보드 편집'})
+  await waitFor(() => expect(edit).toBeEnabled())
+  fireEvent.click(edit)
+  fireEvent.click(screen.getByRole('button', {name: '위젯 추가'}))
+  fireEvent.click(screen.getByRole('button', {name: '서비스 상태 1×1 가져오기'}))
+  expect(screen.getByRole('alert')).toHaveTextContent('최대 50개')
+  expect(screen.getByRole('region', {name: '추가할 위젯'})).toBeInTheDocument()
+  expect(screen.queryByRole('button', {name: '서비스 상태 이동'})).not.toBeInTheDocument()
 })
 
 describe('App 모니터링 경고', () => {
