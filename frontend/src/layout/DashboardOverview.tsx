@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react'
 import {Link} from 'react-router'
-import DevicesPage from '../devices/DevicesPage'
+import DashboardBoard from '../dashboard/DashboardBoard'
 import MonitoringAlertPanel from '../monitoring/MonitoringAlertPanel'
 import type {ServerStatusResponse} from '../monitoring/api'
 import {formatUptime} from '../monitoring/format'
@@ -154,7 +154,7 @@ export default function DashboardOverview(props: Props) {
                 </button>
             </div>
 
-            <DevicesPage compact/>
+            <DashboardBoard/>
 
             <nav aria-label="홈 모니터링" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 {([

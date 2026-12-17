@@ -148,6 +148,8 @@ function mockAuthenticatedDashboard(
         return jsonResponse(currentUser)
       }
 
+      if (url === '/api/dashboard/board') return jsonResponse({tiles: null})
+
       if (url === '/api/monitoring/alerts') {
         return jsonResponse(alertSummary)
       }
@@ -765,6 +767,56 @@ it('홈에서 장비를 깨우고 포트 검색을 페이지 이동 없이 연�
     Reflect.deleteProperty(dialogPrototype, 'showModal')
     Reflect.deleteProperty(dialogPrototype, 'close')
   }
+})
+
+it('홈 보드의 타일 순서를 저장하고 다시 열면 같은 순서로 보여준다', async () => {
+  let saved: unknown = null
+  const fetchMock = mockAuthenticatedDashboard(normalAlertSummary)
+  const defaultFetch = fetchMock.getMockImplementation()!
+  fetchMock.mockImplementation((input, init) => {
+    if (input === '/api/dashboard/board') {
+      if (init?.method === 'PUT') {
+        saved = JSON.parse(String(init.body)).tiles
+        return Promise.resolve(emptyResponse())
+      }
+      return Promise.resolve(jsonResponse({tiles: saved}))
+    }
+    if (input === '/api/devices') {
+      return Promise.resolve(jsonResponse([{id: 10, name: '작업 PC', status: 'OFFLINE', wolEnabled: true}]))
+    }
+    if (input === '/api/auth/csrf') return Promise.resolve(jsonResponse(csrfToken))
+    return defaultFetch(input, init)
+  })
+
+  const app = renderApp()
+  await screen.findByRole('button', {name: '작업 PC 켜기'})
+  fireEvent.click(screen.getByRole('button', {name: '보드 편집'}))
+  fireEvent.click(screen.getByRole('button', {name: '바로가기 추가'}))
+  fireEvent.change(screen.getByRole('textbox', {name: '타일 2 이름'}), {target: {value: 'DSM'}})
+  fireEvent.change(screen.getByRole('textbox', {name: '타일 2 주소'}), {target: {value: 'https://nas.example.com/'}})
+  fireEvent.click(screen.getByRole('button', {name: '타일 2 앞으로'}))
+  fireEvent.click(screen.getByRole('button', {name: '보드 저장'}))
+
+  await screen.findByRole('link', {name: /DSM/})
+  expect(fetchMock).toHaveBeenCalledWith('/api/dashboard/board', expect.objectContaining({
+    method: 'PUT',
+    headers: expect.objectContaining({[csrfToken.headerName]: csrfToken.token}),
+    body: JSON.stringify({tiles: [
+      {type: 'LINK', label: 'DSM', url: 'https://nas.example.com/'},
+      {type: 'DEVICE', deviceId: 10},
+    ]}),
+  }))
+
+  app.unmount()
+  renderApp()
+  await screen.findByRole('button', {name: '작업 PC 켜기'})
+  const board = within(screen.getByRole('list', {name: '보드 타일'}))
+  expect(board.getAllByRole('listitem')[0]).toHaveTextContent('DSM')
+
+  fireEvent.click(screen.getByRole('button', {name: '보드 편집'}))
+  fireEvent.click(screen.getByRole('button', {name: '타일 1 삭제'}))
+  fireEvent.click(screen.getByRole('button', {name: '취소'}))
+  expect(screen.getByRole('link', {name: /DSM/})).toBeInTheDocument()
 })
 
 describe('App 모니터링 경고', () => {
