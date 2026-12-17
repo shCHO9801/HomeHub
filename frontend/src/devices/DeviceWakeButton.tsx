@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {wakeDevice, type DeviceResponse} from './api'
 
-export default function DeviceWakeButton({device}: {device: DeviceResponse}) {
+export default function DeviceWakeButton({device, compact = false}: {device: DeviceResponse; compact?: boolean}) {
     const [sending, setSending] = useState(false)
     const [feedback, setFeedback] = useState<{message: string; failed: boolean} | null>(null)
 
@@ -19,17 +19,19 @@ export default function DeviceWakeButton({device}: {device: DeviceResponse}) {
     }
 
     return (
-        <div className="grid max-w-32 shrink-0 justify-items-end gap-1 text-right">
+        <div className={compact ? "grid w-full justify-items-center gap-1 text-center" : "grid max-w-32 shrink-0 justify-items-end gap-1 text-right"}>
             <button
                 type="button"
                 disabled={sending || !device.wolEnabled || device.status !== 'OFFLINE'}
                 onClick={() => void handleWake()}
                 aria-label={`${device.name} 켜기`}
-                className="rounded-lg bg-slate-900 px-3 py-2 text-sm whitespace-nowrap text-white disabled:bg-slate-100 disabled:text-slate-500"
+                title={compact && !device.wolEnabled ? 'WOL 설정 꺼짐' : undefined}
+                aria-busy={sending}
+                className={`rounded-lg bg-slate-900 text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:bg-slate-100 disabled:text-slate-500 ${compact ? "h-8 w-full text-lg" : "px-3 py-2 text-sm whitespace-nowrap"}`}
             >
-                {sending ? '전송 중…' : '켜기'}
+                {compact ? <span aria-hidden="true">{sending ? '…' : '⏻'}</span> : sending ? '전송 중…' : '켜기'}
             </button>
-            {!device.wolEnabled && device.status === 'OFFLINE' && (
+            {!compact && !device.wolEnabled && device.status === 'OFFLINE' && (
                 <p className="text-xs text-slate-600">WOL 설정 꺼짐</p>
             )}
             {feedback && <p className="text-xs" role={feedback.failed ? 'alert' : 'status'}>{feedback.message}</p>}
