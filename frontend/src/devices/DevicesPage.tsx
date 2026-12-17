@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react'
 import {getDevices, type DeviceResponse} from './api'
 import DeviceWakeButton from './DeviceWakeButton'
+import DashboardDeviceKey from './DashboardDeviceKey'
 
 const deviceStatuses = {
     ONLINE: {label: '온라인', dotClass: 'bg-emerald-500'},
@@ -8,7 +9,7 @@ const deviceStatuses = {
     UNKNOWN: {label: '상태 확인 불가', dotClass: 'bg-slate-300'},
 } satisfies Record<DeviceResponse['status'], {label: string; dotClass: string}>
 
-export default function DevicesPage() {
+export default function DevicesPage({compact = false}: {compact?: boolean}) {
     const [devices, setDevices] = useState<DeviceResponse[] | null>(null)
     const [failed, setFailed] = useState(false)
     const [refreshCount, setRefreshCount] = useState(0)
@@ -34,9 +35,9 @@ export default function DevicesPage() {
     }, [refreshCount])
 
     return (
-        <section className="mx-auto max-w-3xl">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-xl font-semibold">내 장비</h2>
+        <section className={compact ? "min-w-0" : "mx-auto max-w-3xl"}>
+            <div className={`flex flex-wrap items-center justify-between gap-3 ${compact ? "mb-2" : "mb-5"}`}>
+                <h2 className={compact ? "text-sm font-semibold" : "text-xl font-semibold"}>내 장비</h2>
                 <button
                     type="button"
                     disabled={devices === null && !failed}
@@ -45,7 +46,7 @@ export default function DevicesPage() {
                         setFailed(false)
                         setRefreshCount((count) => count + 1)
                     }}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:opacity-50"
+                    className={`rounded-lg border border-slate-300 bg-white px-3 disabled:opacity-50 ${compact ? "py-1 text-xs" : "py-2 text-sm"}`}
                 >
                     상태 새로고침
                 </button>
@@ -58,12 +59,14 @@ export default function DevicesPage() {
             ) : devices.length === 0 ? (
                 <p>접근할 수 있는 장비가 없습니다.</p>
             ) : (
-                <ul className="grid gap-3 sm:grid-cols-2">
+                <ul className={`${compact ? "flex flex-wrap gap-2" : "grid gap-3 sm:grid-cols-2"}`}>
                     {devices.map((device) => {
                         const status = deviceStatuses[device.status] ?? deviceStatuses.UNKNOWN
 
+                        if (compact) return <DashboardDeviceKey key={device.id} device={device} status={status}/>
+
                         return (
-                            <li key={device.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+                            <li key={device.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
                                 <div className="min-w-0">
                                     <p className="font-medium wrap-break-word">{device.name}</p>
                                     <span className="mt-1 inline-flex items-center gap-2 text-sm text-slate-600">

@@ -16,7 +16,9 @@ export async function getDevices(): Promise<DeviceResponse[]> {
         throw new Error('장비 목록을 불러오지 못했습니다.')
     }
 
-    return response.json()
+    const devices = await response.json()
+    if (!Array.isArray(devices)) throw new Error('장비 목록 응답이 올바르지 않습니다.')
+    return devices
 }
 
 export type AdminDevice = DeviceResponse & {macAddress: string}

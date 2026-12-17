@@ -719,6 +719,54 @@ describe('App 서버 상태', () => {
   })
 })
 
+it('홈에서 장비를 깨우고 포트 검색을 페이지 이동 없이 연다', async () => {
+  const dialogPrototype = HTMLDialogElement.prototype
+  Object.defineProperties(dialogPrototype, {
+    showModal: {configurable: true, value(this: HTMLDialogElement) { this.open = true }},
+    close: {configurable: true, value(this: HTMLDialogElement) { this.open = false }},
+  })
+
+  try {
+    const fetchMock = mockAuthenticatedDashboard(normalAlertSummary)
+    const defaultFetch = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation((input, init) => {
+      if (input === '/api/devices') {
+        return Promise.resolve(jsonResponse([
+          {id: 10, name: '작업 PC', status: 'OFFLINE', wolEnabled: true},
+          {id: 11, name: '업무 PC', status: 'ONLINE', wolEnabled: true},
+        ]))
+      }
+      if (input === '/api/auth/csrf') return Promise.resolve(jsonResponse(csrfToken))
+      if (input === '/api/devices/10/wake') return Promise.resolve(emptyResponse())
+      return defaultFetch(input, init)
+    })
+
+    const app = renderApp()
+    try {
+      const wake = await screen.findByRole('button', {name: '작업 PC 켜기'})
+      expect(screen.getByRole('button', {name: '업무 PC 켜기'})).toBeDisabled()
+      fireEvent.click(wake)
+      expect(await screen.findByText('켜기 요청을 보냈습니다.')).toBeInTheDocument()
+      expect(fetchMock).toHaveBeenCalledWith('/api/devices/10/wake', expect.objectContaining({method: 'POST'}))
+
+      fireEvent.click(screen.getByRole('button', {name: /^포트/}))
+      const drawer = screen.getByRole('dialog', {name: '포트'})
+      const search = await within(drawer).findByRole('searchbox', {name: '포트 검색'})
+      fireEvent.change(search, {target: {value: '8100'}})
+      expect(within(drawer).getByText('8100')).toBeInTheDocument()
+      expect(within(drawer).queryByText('sshd')).not.toBeInTheDocument()
+      fireEvent.click(within(drawer).getByRole('button', {name: '닫기'}))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', {name: '작업 PC 켜기'})).toBeInTheDocument()
+    } finally {
+      app.unmount()
+    }
+  } finally {
+    Reflect.deleteProperty(dialogPrototype, 'showModal')
+    Reflect.deleteProperty(dialogPrototype, 'close')
+  }
+})
+
 describe('App 모니터링 경고', () => {
   it('경고가 없으면 현재 상태가 정상임을 표시한다', async () => {
     const fetchMock = mockAuthenticatedDashboard(
@@ -727,16 +775,8 @@ describe('App 모니터링 경고', () => {
 
     renderApp()
 
-    expect(
-      await screen.findByRole('heading', {
-        name: '현재 경고 없음',
-      }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        '서버, Docker, NAS 상태가 정상입니다.',
-      ),
-    ).toBeInTheDocument()
+    const summary = await screen.findByText('경고 없음')
+    expect(summary.closest('details')).not.toHaveAttribute('open')
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/monitoring/alerts',
       { credentials: 'include' },
@@ -759,11 +799,10 @@ describe('App 모니터링 경고', () => {
 
     renderApp()
 
-    expect(
-      await screen.findByRole('heading', {
-        name: '확인이 필요한 항목이 있습니다',
-      }),
-    ).toBeInTheDocument()
+    const summary = await screen.findByText('경고 1건')
+    expect(summary.closest('details')).not.toHaveAttribute('open')
+    fireEvent.click(summary)
+    expect(summary.closest('details')).toHaveAttribute('open')
     expect(
       screen.getByText('디스크 사용률 경고'),
     ).toBeInTheDocument()
@@ -786,15 +825,14 @@ describe('App 모니터링 경고', () => {
 
     renderApp()
 
-    expect(
-      await screen.findByRole('heading', {
-        name: '즉시 확인이 필요합니다',
-      }),
-    ).toBeInTheDocument()
+    const summary = await screen.findByText('위험 경고 1건')
+    expect(summary.closest('details')).not.toHaveAttribute('open')
+    fireEvent.click(summary)
+    expect(summary.closest('details')).toHaveAttribute('open')
     expect(
       screen.getByText('Docker 컨테이너 비정상'),
     ).toBeInTheDocument()
-    expect(screen.getByText('CRITICAL')).toBeInTheDocument()
+    expect(screen.getByText('backend 컨테이너가 비정상 상태입니다.')).toBeInTheDocument()
   })
 })
 
