@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type SubmitEvent} from 'react'
 import {createPortal} from 'react-dom'
 import WidgetFace from './WidgetFace'
-import {isShortcutUrl, MAX_BOARD_TILES, type WidgetWidth} from './api'
+import {normalizeShortcutUrl, MAX_BOARD_TILES, type WidgetWidth} from './api'
 import {canPlace, columnCount, gridClass, maxRows, position, type BoardEntry, type Placement, type Widget} from './boardLayout'
 
 const buttonClass = 'min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium disabled:opacity-40'
@@ -164,17 +164,16 @@ export default function WidgetLayoutEditor({widgets, initial, onSave, onCancel, 
 
     function submitLink(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault()
-        if (!linkForm || !linkForm.label.trim() || !isShortcutUrl(linkForm.url)) {
-            setMessage('이름과 올바른 http 또는 https 주소를 입력해 주세요.')
+        const url = normalizeShortcutUrl(linkForm?.url ?? '')
+        if (!linkForm || !linkForm.label.trim() || !url) {
+            setMessage('바로가기 이름과 올바른 웹 주소를 입력해 주세요.')
             return
         }
-        const id = onLink(linkForm.label.trim(), linkForm.url.trim(), linkForm.id)
-        if (!linkForm.id) {
-            setPending({id, width: 1})
-            setLibraryOpen(true)
-        }
+
+        const id = onLink(linkForm.label.trim(), url, linkForm.id)
         setLinkForm(null)
         setMessage('')
+        if (!linkForm.id) addToFirstOpenCell({id, width: 1})
     }
 
     return (
@@ -207,7 +206,7 @@ export default function WidgetLayoutEditor({widgets, initial, onSave, onCancel, 
                 <form onSubmit={submitLink} className="flex flex-wrap gap-2 rounded-lg border border-slate-200 bg-white p-2">
                     <input aria-label="바로가기 이름" placeholder="바로가기 이름" value={linkForm.label} maxLength={80} required
                         className={`${buttonClass} min-w-0 max-w-full`} onChange={(event) => setLinkForm({...linkForm, label: event.target.value})}/>
-                    <input aria-label="바로가기 주소" placeholder="https://" type="url" value={linkForm.url} maxLength={2048} required
+                    <input aria-label="바로가기 주소" placeholder="nas.example.com" inputMode="url" autoCapitalize="none" spellCheck={false} value={linkForm.url} maxLength={2048} required
                         className={`${buttonClass} min-w-0 grow`} onChange={(event) => setLinkForm({...linkForm, url: event.target.value})}/>
                     <button type="submit" className={buttonClass}>{linkForm.id ? '이름·주소 적용' : '링크 위젯 생성'}</button>
                     <button type="button" className={buttonClass} onClick={() => setLinkForm(null)}>닫기</button>

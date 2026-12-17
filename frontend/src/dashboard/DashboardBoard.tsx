@@ -66,10 +66,15 @@ export default function DashboardBoard({monitoringWidgets, onWidgetOpen}: {
         return {
             id: fallbackId,
             title: tile.label,
-            widths: [1, 2],
-            tile,
-            content: (width) => width === 1 ? <span aria-hidden="true" className="text-teal-700">↗</span>
-                : <span className="block truncate text-xs text-slate-600">{new URL(tile.url).hostname}</span>,
+            widths: [1],
+            tile: tile.cell !== undefined ? {...tile, width: 1} : tile,
+            content: () => null,
+            face: () => (
+                <span className="grid justify-items-center gap-0.5 text-center">
+                    <span aria-hidden="true" className="text-lg leading-5 text-teal-700 sm:text-2xl sm:leading-7">↗</span>
+                    <span className="max-w-full truncate text-[10px] font-semibold sm:text-xs" title={tile.label}>{tile.label}</span>
+                </span>
+            ),
         }
     }
 

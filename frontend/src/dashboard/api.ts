@@ -23,6 +23,14 @@ export function isShortcutUrl(value: string) {
     }
 }
 
+export function normalizeShortcutUrl(value: string): string | null {
+    const address = value.trim()
+    if (!address || address.startsWith('/') || address.includes('\\')) return null
+
+    const url = /^[a-z][a-z0-9+.-]*:\/\//i.test(address) ? address : `https://${address}`
+    return url.length <= 2048 && isShortcutUrl(url) ? url : null
+}
+
 export async function getDashboardBoard(): Promise<BoardTile[] | null> {
     const response = await fetch(endpoint, {credentials: 'include'})
     if (!response.ok) throw new Error('홈 보드를 불러오지 못했습니다.')

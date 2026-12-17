@@ -801,11 +801,10 @@ it('크기와 빈칸을 포함한 보드를 저장하고 다시 열면 같은 �
   fireEvent.click(screen.getByRole('button', {name: '위젯 추가'}))
   fireEvent.click(screen.getByRole('button', {name: '링크 추가'}))
   fireEvent.change(screen.getByRole('textbox', {name: '바로가기 이름'}), {target: {value: 'DSM'}})
-  fireEvent.change(screen.getByRole('textbox', {name: '바로가기 주소'}), {target: {value: 'https://nas.example.com/'}})
+  fireEvent.change(screen.getByRole('textbox', {name: '바로가기 주소'}), {target: {value: 'nas.example.com/'}})
   fireEvent.click(screen.getByRole('button', {name: '링크 위젯 생성'}))
-  fireEvent.click(screen.getByRole('button', {name: 'DSM 2×1 가져오기'}))
   expect(screen.queryByRole('region', {name: '추가할 위젯'})).not.toBeInTheDocument()
-  expect(grid.getByRole('button', {name: 'DSM 이동'}).closest('li')).toHaveStyle({gridColumn: '1 / span 2', gridRow: '1'})
+  expect(grid.getByRole('button', {name: 'DSM 이동'}).closest('li')).toHaveStyle({gridColumn: '1 / span 1', gridRow: '1'})
   fireEvent.click(screen.getByRole('button', {name: '편집 완료'}))
 
   await screen.findByRole('link', {name: /DSM/})
@@ -814,7 +813,7 @@ it('크기와 빈칸을 포함한 보드를 저장하고 다시 열면 같은 �
     headers: expect.objectContaining({[csrfToken.headerName]: csrfToken.token}),
   }))
   expect(saved).toEqual(expect.arrayContaining([
-    {type: 'LINK', label: 'DSM', url: 'https://nas.example.com/', cell: 0, width: 2},
+    {type: 'LINK', label: 'DSM', url: 'https://nas.example.com/', cell: 0, width: 1},
     {type: 'WIDGET', widget: 'SERVER', cell: 13, width: 2},
     {type: 'WIDGET', widget: 'NAS', cell: 2, width: 2},
   ]))
@@ -822,7 +821,7 @@ it('크기와 빈칸을 포함한 보드를 저장하고 다시 열면 같은 �
   app.unmount()
   renderApp()
   const dsm = await screen.findByRole('link', {name: /DSM/})
-  expect(dsm.closest('li')).toHaveStyle({gridColumn: '1 / span 2', gridRow: '1'})
+  expect(dsm.closest('li')).toHaveStyle({gridColumn: '1 / span 1', gridRow: '1'})
   expect(screen.getByRole('button', {name: /^미니 PC/}).closest('li')).toHaveStyle({gridColumn: '2 / span 2', gridRow: '4'})
   await screen.findByRole('button', {name: '작업 PC 켜기'})
   fireEvent.click(screen.getByRole('button', {name: '보드 편집'}))
