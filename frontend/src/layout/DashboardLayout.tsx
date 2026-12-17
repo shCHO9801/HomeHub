@@ -98,15 +98,15 @@ function DashboardLayout({
                     </div>
                 </aside>
 
-                <main className="min-w-0 flex-1 px-6 py-8 pb-24 md:px-10 md:py-10">
+                <main className="min-w-0 flex-1 px-6 py-8 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-10 md:py-10">
                     <Outlet />
                 </main>
             </div>
 
-            <nav className="fixed inset-x-0 bottom-0 flex border-t border-slate-200 bg-white p-2 md:hidden">
+            <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:hidden">
                 {navigationItems.map((item) => (
                     <NavLink
-                        className={(state) => `${navigationClassName(state)} min-w-0 flex-1 whitespace-nowrap`}
+                        className={(state) => `${navigationClassName(state)} min-w-0 flex-1 whitespace-nowrap max-sm:text-[11px]`}
                         end={item.end}
                         key={item.path}
                         to={item.path}

@@ -1,8 +1,12 @@
 import {getCsrfToken} from '../auth/api'
 
-export type BoardTile =
+export type WidgetWidth = 1 | 2 | 4
+export type WidgetKind = 'SERVER' | 'NAS' | 'DOCKER' | 'PORTS' | 'SERVICES' | 'INCIDENTS'
+export type BoardTile = (
     | {type: 'LINK'; label: string; url: string}
     | {type: 'DEVICE'; deviceId: number}
+    | {type: 'WIDGET'; widget: WidgetKind}
+) & {cell?: number; width?: WidgetWidth}
 
 const endpoint = '/api/dashboard/board'
 export const MAX_BOARD_TILES = 50

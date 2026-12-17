@@ -769,7 +769,7 @@ it('홈에서 장비를 깨우고 포트 검색을 페이지 이동 없이 연�
   }
 })
 
-it('홈 보드의 타일 순서를 저장하고 다시 열면 같은 순서로 보여준다', async () => {
+it('크기와 빈칸을 포함한 보드를 저장하고 다시 열면 같은 위치가 유지된다', async () => {
   let saved: unknown = null
   const fetchMock = mockAuthenticatedDashboard(normalAlertSummary)
   const defaultFetch = fetchMock.getMockImplementation()!
@@ -791,59 +791,44 @@ it('홈 보드의 타일 순서를 저장하고 다시 열면 같은 순서로 �
   const app = renderApp()
   await screen.findByRole('button', {name: '작업 PC 켜기'})
   fireEvent.click(screen.getByRole('button', {name: '보드 편집'}))
+  const grid = within(screen.getByRole('list', {name: '편집 중인 위젯'}))
+  fireEvent.click(grid.getByRole('button', {name: '미니 PC 이동'}))
+  expect(grid.getByRole('button', {name: '2행 1열'})).toBeDisabled()
+  expect(grid.getByRole('button', {name: '5행 4열'})).toBeDisabled()
+  fireEvent.click(grid.getByRole('button', {name: '5행 2열'}))
+  expect(grid.getByRole('button', {name: 'NAS 이동'}).closest('li')).toHaveStyle({gridRow: '2'})
+
   fireEvent.click(screen.getByRole('button', {name: '바로가기 추가'}))
-  fireEvent.change(screen.getByRole('textbox', {name: '타일 2 이름'}), {target: {value: 'DSM'}})
-  fireEvent.change(screen.getByRole('textbox', {name: '타일 2 주소'}), {target: {value: 'https://nas.example.com/'}})
-  fireEvent.click(screen.getByRole('button', {name: '타일 2 앞으로'}))
+  fireEvent.change(screen.getByRole('textbox', {name: '바로가기 이름'}), {target: {value: 'DSM'}})
+  fireEvent.change(screen.getByRole('textbox', {name: '바로가기 주소'}), {target: {value: 'https://nas.example.com/'}})
+  fireEvent.click(screen.getByRole('button', {name: '위젯 목록에 추가'}))
+  fireEvent.change(screen.getByRole('combobox', {name: '추가할 위젯 크기'}), {target: {value: '2'}})
+  fireEvent.click(screen.getByRole('button', {name: '위치 선택'}))
+  fireEvent.click(grid.getByRole('button', {name: '1행 1열'}))
   fireEvent.click(screen.getByRole('button', {name: '보드 저장'}))
 
   await screen.findByRole('link', {name: /DSM/})
   expect(fetchMock).toHaveBeenCalledWith('/api/dashboard/board', expect.objectContaining({
     method: 'PUT',
     headers: expect.objectContaining({[csrfToken.headerName]: csrfToken.token}),
-    body: JSON.stringify({tiles: [
-      {type: 'LINK', label: 'DSM', url: 'https://nas.example.com/'},
-      {type: 'DEVICE', deviceId: 10},
-    ]}),
   }))
+  expect(saved).toEqual(expect.arrayContaining([
+    {type: 'LINK', label: 'DSM', url: 'https://nas.example.com/', cell: 0, width: 2},
+    {type: 'WIDGET', widget: 'SERVER', cell: 17, width: 2},
+    {type: 'WIDGET', widget: 'NAS', cell: 4, width: 4},
+  ]))
 
   app.unmount()
   renderApp()
+  const dsm = await screen.findByRole('link', {name: /DSM/})
+  expect(dsm.closest('li')).toHaveStyle({gridColumn: '1 / span 2', gridRow: '1'})
+  expect(screen.getByRole('button', {name: /^미니 PC/}).closest('li')).toHaveStyle({gridColumn: '2 / span 2', gridRow: '5'})
   await screen.findByRole('button', {name: '작업 PC 켜기'})
-  const board = within(screen.getByRole('list', {name: '보드 타일'}))
-  expect(board.getAllByRole('listitem')[0]).toHaveTextContent('DSM')
-
   fireEvent.click(screen.getByRole('button', {name: '보드 편집'}))
-  fireEvent.click(screen.getByRole('button', {name: '타일 1 삭제'}))
-  fireEvent.click(screen.getByRole('button', {name: '취소'}))
-  expect(screen.getByRole('link', {name: /DSM/})).toBeInTheDocument()
-})
-
-it('위젯을 빈칸으로 옮기고 크기를 골라 다시 추가하되 저장하지 않는다', async () => {
-  const fetchMock = mockAuthenticatedDashboard(normalAlertSummary)
-  renderApp()
-  fireEvent.click(await screen.findByRole('button', {name: '위젯 배치 미리보기'}))
-
-  const grid = within(screen.getByRole('list', {name: '미리보기 위젯'}))
-  const pc = grid.getByRole('button', {name: '미니 PC 이동'})
-  fireEvent.click(pc)
-  expect(grid.getByRole('button', {name: '2행 1열'})).toBeDisabled()
-  expect(grid.getByRole('button', {name: '5행 4열'})).toBeDisabled()
-  fireEvent.click(grid.getByRole('button', {name: '5행 2열'}))
-  expect(pc.closest('li')).toHaveStyle({gridColumn: '2 / span 2', gridRow: '5'})
-  expect(grid.getByRole('button', {name: 'NAS 이동'}).closest('li')).toHaveStyle({gridRow: '2'})
-
-  fireEvent.click(grid.getByRole('button', {name: 'NAS 이동'}))
+  fireEvent.click(screen.getByRole('button', {name: 'DSM 이동'}))
   fireEvent.click(screen.getByRole('button', {name: '위젯 제거'}))
-  fireEvent.change(screen.getByRole('combobox', {name: '추가할 위젯'}), {target: {value: 'nas'}})
-  fireEvent.change(screen.getByRole('combobox', {name: '추가할 위젯 크기'}), {target: {value: '2'}})
-  fireEvent.click(screen.getByRole('button', {name: '위치 선택'}))
-  fireEvent.click(grid.getByRole('button', {name: '2행 3열'}))
-  expect(grid.getByRole('button', {name: 'NAS 이동'}).closest('li')).toHaveStyle({gridColumn: '3 / span 2', gridRow: '2'})
-
-  fireEvent.click(screen.getByRole('button', {name: '미리보기 닫기'}))
-  expect(screen.queryByRole('list', {name: '미리보기 위젯'})).not.toBeInTheDocument()
-  expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+  fireEvent.click(screen.getByRole('button', {name: '편집 취소'}))
+  expect(screen.getByRole('link', {name: /DSM/})).toBeInTheDocument()
 })
 
 describe('App 모니터링 경고', () => {

@@ -10,10 +10,18 @@ public record DashboardTile(
         @NotNull Type type,
         @Size(max = 80) String label,
         @Size(max = 2048) String url,
-        @Positive Long deviceId
+        @Positive Long deviceId,
+        Widget widget,
+        Integer cell,
+        Integer width
 ) {
     public enum Type {
         LINK,
-        DEVICE
+        DEVICE,
+        WIDGET
+    }
+
+    public enum Widget {
+        SERVER, NAS, DOCKER, PORTS, SERVICES, INCIDENTS
     }
 }

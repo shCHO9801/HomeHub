@@ -1,7 +1,8 @@
 import type {DeviceResponse} from './api'
 import DeviceWakeButton from './DeviceWakeButton'
 
-export default function DashboardDeviceKey({device, status}: {
+export default function DashboardDeviceKey({device, status, wide = false}: {
+    wide?: boolean
     device: DeviceResponse
     status: {label: string; dotClass: string}
 }) {
@@ -10,7 +11,7 @@ export default function DashboardDeviceKey({device, status}: {
     const label = device.name.replace(/[- ]desktop$/i, '') || device.name
 
     return (
-        <li className="relative grid w-24 justify-items-center gap-1 rounded-xl border border-slate-200 bg-white px-2 pt-3 pb-2 shadow-sm"
+        <div className="relative grid h-full min-w-0 content-start justify-items-center gap-1 rounded-xl border border-slate-200 bg-white px-2 pt-3 pb-2 shadow-sm"
             title={`${device.name} · ${status.label}`}>
             <span role="img" aria-label={status.label} className={`absolute top-2 right-2 size-2 rounded-full ${status.dotClass}`}/>
             <span aria-hidden="true" className="flex h-6 items-start text-slate-700">
@@ -24,8 +25,9 @@ export default function DashboardDeviceKey({device, status}: {
                     </span>
                 )}
             </span>
-            <span className="w-full truncate text-center text-xs font-semibold">{label}</span>
+            <span className="w-full truncate text-center text-xs font-semibold">{wide ? device.name : label}</span>
+            {wide && <span className="text-xs text-slate-600">{status.label}</span>}
             <DeviceWakeButton device={device} compact/>
-        </li>
+        </div>
     )
 }
