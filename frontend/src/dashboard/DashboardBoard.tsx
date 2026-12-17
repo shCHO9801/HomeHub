@@ -30,18 +30,20 @@ export default function DashboardBoard({monitoringWidgets, onWidgetOpen}: {
 
     const devicesById = new Map(devices?.map((device) => [device.id, device]))
     const monitoringById = new Map(monitoringWidgets.map((widget) => [widget.id.toUpperCase(), widget]))
-    const defaultMonitoring = monitoringWidgets.map(({id}): BoardTile => ({type: 'WIDGET', widget: id.toUpperCase() as WidgetKind}))
+    const widgetTiles = monitoringWidgets.map(({id, defaultTile}): BoardTile => defaultTile ?? ({type: 'WIDGET', widget: id.toUpperCase() as WidgetKind}))
+    const defaultMonitoring = widgetTiles.filter((tile) => tile.type === 'WIDGET' && !tile.metric)
     const defaultDevices = (devices ?? []).map(({id}): BoardTile => ({type: 'DEVICE', deviceId: id}))
     const boardReady = saved !== undefined
     const visibleTiles = saved === undefined && !loadFailed ? defaultMonitoring
         : saved === null || loadFailed ? [...defaultMonitoring, ...defaultDevices]
-        : saved?.length && saved.every(({cell}) => cell === undefined) ? [...defaultMonitoring, ...saved]
+        : saved?.length && saved.every((tile) => tile.cell === undefined && !(tile.type === 'LINK' && tile.inLibrary)) ? [...defaultMonitoring, ...saved]
         : saved ?? []
 
     function entry(tile: BoardTile, fallbackId: string): BoardEntry | null {
         if (tile.type === 'WIDGET') {
-            const widget = monitoringById.get(tile.widget)
-            return widget ? {...widget, id: tile.widget, tile} : null
+            const id = tile.metric ? `${tile.widget}-${tile.metric}` : tile.widget
+            const widget = monitoringById.get(id)
+            return widget ? {...widget, id, tile} : null
         }
         if (tile.type === 'DEVICE') {
             const device = devicesById.get(tile.deviceId)
@@ -73,13 +75,20 @@ export default function DashboardBoard({monitoringWidgets, onWidgetOpen}: {
     }
 
     const placedEntries = visibleTiles.flatMap((tile, index) => {
+        if (tile.type === 'LINK' && tile.inLibrary) return []
         const value = entry(tile, tile.type === 'DEVICE' ? `device-${tile.deviceId}-${index}` : `link-${index}`)
         return value ? [value] : []
     })
     const placed = initialLayout(placedEntries).sort((a, b) => a.cell - b.cell)
     const catalog = new Map(placedEntries.map((value) => [value.id, value]))
 
-    for (const tile of [...defaultMonitoring, ...defaultDevices]) {
+    saved?.forEach((tile, index) => {
+        if (tile.type !== 'LINK' || !tile.inLibrary) return
+        const value = entry(tile, `library-${index}`)
+        if (value) catalog.set(value.id, value)
+    })
+
+    for (const tile of [...widgetTiles, ...defaultDevices]) {
         if (tile.type === 'DEVICE' && placedEntries.some((value) => value.tile.type === 'DEVICE' && value.tile.deviceId === tile.deviceId)) continue
         const value = entry(tile, tile.type === 'DEVICE' ? `device-${tile.deviceId}` : '')
         if (value && !catalog.has(value.id)) catalog.set(value.id, value)
@@ -91,7 +100,19 @@ export default function DashboardBoard({monitoringWidgets, onWidgetOpen}: {
     }
 
     async function save(layout: Placement[]) {
-        const next = layout.map(({id, cell, width}) => ({...catalog.get(id)!.tile, cell, width}))
+        const placedIds = new Set(layout.map(({id}) => id))
+        const next: BoardTile[] = layout.map(({id, cell, width}) => {
+            const tile = catalog.get(id)!.tile
+            return tile.type === 'LINK'
+                ? {type: 'LINK', label: tile.label, url: tile.url, cell, width}
+                : {...tile, cell, width}
+        })
+        for (const [id, {tile}] of catalog) {
+            if (tile.type === 'LINK' && !placedIds.has(id)) {
+                next.push({type: 'LINK', label: tile.label, url: tile.url, inLibrary: true})
+            }
+        }
+        if (next.length > 50) throw new Error('보드와 목록에 위젯을 최대 50개까지 저장할 수 있습니다.')
         await saveDashboardBoard(next)
         setSaved(next)
         setEditing(false)
@@ -99,7 +120,7 @@ export default function DashboardBoard({monitoringWidgets, onWidgetOpen}: {
     }
 
     return (
-        <section aria-label="홈 보드" className="min-w-0 max-w-3xl">
+        <section aria-label="홈 보드" className="@container min-w-0 max-w-xl">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold">내 보드</h2>
                 {!editing && (
@@ -143,7 +164,7 @@ export default function DashboardBoard({monitoringWidgets, onWidgetOpen}: {
                         {placed.map(({id, cell, width}) => {
                             const widget = catalog.get(id)!
                             const {tile} = widget
-                            const tileClass = 'grid h-full w-full min-w-0 content-start gap-1 rounded-xl border border-slate-200 bg-white p-2 text-left shadow-sm hover:border-teal-600 focus-visible:outline-2 focus-visible:outline-teal-700'
+                            const tileClass = 'grid h-full w-full min-w-0 content-start gap-0.5 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 text-left sm:p-2 shadow-sm hover:border-teal-600 focus-visible:outline-2 focus-visible:outline-teal-700'
                             if (tile.type === 'DEVICE') {
                                 const device = devicesById.get(tile.deviceId)!
                                 return (

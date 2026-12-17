@@ -794,18 +794,18 @@ it('크기와 빈칸을 포함한 보드를 저장하고 다시 열면 같은 �
   const grid = within(screen.getByRole('list', {name: '편집 중인 위젯'}))
   fireEvent.click(grid.getByRole('button', {name: '미니 PC 이동'}))
   expect(grid.getByRole('button', {name: '2행 1열'})).toBeDisabled()
-  expect(grid.getByRole('button', {name: '5행 4열'})).toBeDisabled()
-  fireEvent.click(grid.getByRole('button', {name: '5행 2열'}))
-  expect(grid.getByRole('button', {name: 'NAS 이동'}).closest('li')).toHaveStyle({gridRow: '2'})
+  expect(grid.getByRole('button', {name: '4행 4열'})).toBeDisabled()
+  fireEvent.click(grid.getByRole('button', {name: '4행 2열'}))
+  expect(grid.getByRole('button', {name: 'NAS 이동'}).closest('li')).toHaveStyle({gridRow: '1'})
 
-  fireEvent.click(screen.getByRole('button', {name: '바로가기 추가'}))
+  fireEvent.click(screen.getByRole('button', {name: '위젯 추가'}))
+  fireEvent.click(screen.getByRole('button', {name: '링크 추가'}))
   fireEvent.change(screen.getByRole('textbox', {name: '바로가기 이름'}), {target: {value: 'DSM'}})
   fireEvent.change(screen.getByRole('textbox', {name: '바로가기 주소'}), {target: {value: 'https://nas.example.com/'}})
-  fireEvent.click(screen.getByRole('button', {name: '위젯 목록에 추가'}))
-  fireEvent.change(screen.getByRole('combobox', {name: '추가할 위젯 크기'}), {target: {value: '2'}})
-  fireEvent.click(screen.getByRole('button', {name: '위치 선택'}))
+  fireEvent.click(screen.getByRole('button', {name: '링크 위젯 생성'}))
+  fireEvent.click(screen.getByRole('button', {name: 'DSM 2×1 가져오기'}))
   fireEvent.click(grid.getByRole('button', {name: '1행 1열'}))
-  fireEvent.click(screen.getByRole('button', {name: '보드 저장'}))
+  fireEvent.click(screen.getByRole('button', {name: '편집 완료'}))
 
   await screen.findByRole('link', {name: /DSM/})
   expect(fetchMock).toHaveBeenCalledWith('/api/dashboard/board', expect.objectContaining({
@@ -814,21 +814,41 @@ it('크기와 빈칸을 포함한 보드를 저장하고 다시 열면 같은 �
   }))
   expect(saved).toEqual(expect.arrayContaining([
     {type: 'LINK', label: 'DSM', url: 'https://nas.example.com/', cell: 0, width: 2},
-    {type: 'WIDGET', widget: 'SERVER', cell: 17, width: 2},
-    {type: 'WIDGET', widget: 'NAS', cell: 4, width: 4},
+    {type: 'WIDGET', widget: 'SERVER', cell: 13, width: 2},
+    {type: 'WIDGET', widget: 'NAS', cell: 2, width: 2},
   ]))
 
   app.unmount()
   renderApp()
   const dsm = await screen.findByRole('link', {name: /DSM/})
   expect(dsm.closest('li')).toHaveStyle({gridColumn: '1 / span 2', gridRow: '1'})
-  expect(screen.getByRole('button', {name: /^미니 PC/}).closest('li')).toHaveStyle({gridColumn: '2 / span 2', gridRow: '5'})
+  expect(screen.getByRole('button', {name: /^미니 PC/}).closest('li')).toHaveStyle({gridColumn: '2 / span 2', gridRow: '4'})
   await screen.findByRole('button', {name: '작업 PC 켜기'})
   fireEvent.click(screen.getByRole('button', {name: '보드 편집'}))
   fireEvent.click(screen.getByRole('button', {name: 'DSM 이동'}))
   fireEvent.click(screen.getByRole('button', {name: '위젯 제거'}))
   fireEvent.click(screen.getByRole('button', {name: '편집 취소'}))
   expect(screen.getByRole('link', {name: /DSM/})).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', {name: '보드 편집'}))
+  fireEvent.click(screen.getByRole('button', {name: 'DSM 이동'}))
+  fireEvent.click(screen.getByRole('button', {name: '위젯 제거'}))
+  fireEvent.click(screen.getByRole('button', {name: '위젯 추가'}))
+  fireEvent.click(screen.getByRole('button', {name: 'NAS CPU 1×1 가져오기'}))
+  const edited = within(screen.getByRole('list', {name: '편집 중인 위젯'}))
+  fireEvent.click(edited.getByRole('button', {name: '1행 1열'}))
+  fireEvent.click(edited.getByRole('button', {name: 'NAS CPU 이동'}))
+  fireEvent.click(screen.getByRole('button', {name: '편집 완료'}))
+  await screen.findByRole('button', {name: /^NAS CPU/})
+  expect(saved).toEqual(expect.arrayContaining([
+    {type: 'LINK', label: 'DSM', url: 'https://nas.example.com/', inLibrary: true},
+    {type: 'WIDGET', widget: 'NAS', metric: 'CPU', cell: 0, width: 1},
+  ]))
+  expect(screen.queryByRole('link', {name: /DSM/})).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', {name: '보드 편집'}))
+  fireEvent.click(screen.getByRole('button', {name: '위젯 추가'}))
+  expect(screen.getByRole('button', {name: 'DSM 1×1 가져오기'})).toBeInTheDocument()
+  expect(screen.queryByRole('button', {name: 'NAS CPU 1×1 가져오기'})).not.toBeInTheDocument()
 })
 
 describe('App 모니터링 경고', () => {

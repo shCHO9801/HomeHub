@@ -1,4 +1,5 @@
-import {useRef, useState, type PointerEvent, type SubmitEvent} from 'react'
+import {useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type SubmitEvent} from 'react'
+import {createPortal} from 'react-dom'
 import {isShortcutUrl, MAX_BOARD_TILES, type WidgetWidth} from './api'
 import {canPlace, columnCount, gridClass, maxRows, position, type BoardEntry, type Placement, type Widget} from './boardLayout'
 
@@ -16,18 +17,26 @@ export default function WidgetLayoutEditor({widgets, initial, onSave, onCancel, 
     const [linkForm, setLinkForm] = useState<{id?: string; label: string; url: string} | null>(null)
     const [pending, setPending] = useState<Widget | null>(null)
     const [hoverCell, setHoverCell] = useState<number | null>(null)
-    const [selectedId, setSelectedId] = useState('')
-    const [selectedWidth, setSelectedWidth] = useState<WidgetWidth>()
+    const [libraryOpen, setLibraryOpen] = useState(false)
+    const [dragged, setDragged] = useState<(Widget & {x: number; y: number; size: number}) | null>(null)
     const [message, setMessage] = useState('')
     const grid = useRef<HTMLUListElement>(null)
-    const pointer = useRef<{x: number; y: number; moved: boolean} | null>(null)
+    const pointer = useRef<{id: number; x: number; y: number; currentX: number; currentY: number; moved: boolean} | null>(null)
+    const scrollFrame = useRef<number | null>(null)
+    const pointerListeners = useRef<AbortController | null>(null)
     const catalog = new Map(widgets.map((widget) => [widget.id, widget]))
     const active = layout.filter(({id}) => catalog.has(id)).sort((a, b) => a.cell - b.cell)
     const missing = widgets.filter(({id}) => !active.some((entry) => entry.id === id))
-    const selected = missing.find(({id}) => id === selectedId)
     const rowCount = Math.min(maxRows, Math.max(4, ...active.map(({cell}) => Math.floor(cell / columnCount) + 2)))
     const selectedEntry = pending && catalog.get(pending.id)
+    const selectedPlacement = pending && active.find(({id}) => id === pending.id)
     const isFull = active.length >= MAX_BOARD_TILES
+    const highlightedWidget = dragged ?? pending
+
+    useEffect(() => () => {
+        pointerListeners.current?.abort()
+        if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current)
+    }, [])
 
     function place(widget: Widget, cell: number) {
         if (!canPlace(active, widget, cell) || (isFull && !active.some(({id}) => id === widget.id))) {
@@ -40,14 +49,90 @@ export default function WidgetLayoutEditor({widgets, initial, onSave, onCancel, 
         setMessage('')
     }
 
-    function cellAt(event: PointerEvent<HTMLButtonElement>) {
-        const targets = document.elementsFromPoint(event.clientX, event.clientY)
+    function cellAt(x: number, y: number) {
+        const targets = document.elementsFromPoint(x, y)
         if (!targets[0] || !grid.current?.contains(targets[0])) return null
         const slot = targets.find((target) => target.hasAttribute('data-board-cell') && grid.current?.contains(target))
         return slot ? Number(slot.getAttribute('data-board-cell')) : null
     }
 
+    function stopDrag() {
+        if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current)
+        scrollFrame.current = null
+        setDragged(null)
+        setHoverCell(null)
+    }
+
+    function scrollWhileDragging() {
+        const current = pointer.current
+        if (!current?.moved) return
+        const visibleHeight = window.visualViewport?.height ?? window.innerHeight
+        const top = 90
+        const bottom = visibleHeight - 100
+        const distance = current.currentY > bottom ? 8 : current.currentY < top ? -8 : 0
+        if (distance) {
+            window.scrollBy(0, distance)
+            setHoverCell(cellAt(current.currentX, current.currentY))
+        }
+        scrollFrame.current = requestAnimationFrame(scrollWhileDragging)
+    }
+
+    function dragControls(widget: Widget) {
+        return {
+            onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+                if (event.detail === 0 || !pointer.current?.moved) {
+                    setPending(widget)
+                    setMessage('')
+                }
+                pointer.current = null
+            },
+            onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => {
+                if (event.button !== 0 || !event.isPrimary) return
+                pointerListeners.current?.abort()
+                const listener = new AbortController()
+                pointerListeners.current = listener
+                const start = {
+                    id: event.pointerId,
+                    x: event.clientX, y: event.clientY,
+                    currentX: event.clientX, currentY: event.clientY, moved: false,
+                }
+                pointer.current = start
+
+                window.addEventListener('pointermove', (move) => {
+                    if (start.id !== move.pointerId) return
+                    const {clientX: x, clientY: y} = move
+                    if (!start.moved && Math.hypot(x - start.x, y - start.y) < 6) return
+                    start.moved = true
+                    start.currentX = x
+                    start.currentY = y
+                    setDragged({...widget, x, y, size: ((grid.current?.clientWidth ?? 320) + 6) * widget.width / columnCount - 6})
+                    setHoverCell(cellAt(x, y))
+                    if (scrollFrame.current === null) scrollFrame.current = requestAnimationFrame(scrollWhileDragging)
+                }, {signal: listener.signal})
+                window.addEventListener('pointerup', (release) => {
+                    if (start.id !== release.pointerId) return
+                    if (start.moved) {
+                        const cell = cellAt(release.clientX, release.clientY)
+                        if (cell !== null) place(widget, cell)
+                    }
+                    stopDrag()
+                    listener.abort()
+                }, {signal: listener.signal})
+                window.addEventListener('pointercancel', (cancel) => {
+                    if (start.id !== cancel.pointerId) return
+                    pointer.current = null
+                    stopDrag()
+                    listener.abort()
+                }, {signal: listener.signal})
+            },
+        }
+    }
+
     async function saveBoard() {
+        if (linkForm) {
+            setMessage('링크 정보를 먼저 추가하거나 입력창을 닫아 주세요.')
+            return
+        }
         setSaving(true)
         setMessage('')
         try {
@@ -65,8 +150,10 @@ export default function WidgetLayoutEditor({widgets, initial, onSave, onCancel, 
             return
         }
         const id = onLink(linkForm.label.trim(), linkForm.url.trim(), linkForm.id)
-        if (!linkForm.id) setSelectedId(id)
-        setSelectedWidth(undefined)
+        if (!linkForm.id) {
+            setPending({id, width: 1})
+            setLibraryOpen(true)
+        }
         setLinkForm(null)
         setMessage('')
     }
@@ -74,40 +161,61 @@ export default function WidgetLayoutEditor({widgets, initial, onSave, onCancel, 
     return (
         <fieldset aria-label="보드 배치 편집" disabled={saving} className="grid min-w-0 max-w-3xl gap-3 [overflow-anchor:none]">
             <p className="text-xs text-slate-600">타일 상단을 잡아 옮기거나, 타일을 누른 뒤 빈칸을 선택하세요.</p>
-            <div className="flex flex-wrap items-center gap-2">
-                <select disabled={isFull} aria-label="추가할 위젯" className={buttonClass} value={selected?.id ?? ''}
-                    onChange={(event) => {
-                        setSelectedId(event.target.value)
-                        setSelectedWidth(undefined)
-                    }}>
-                    <option value="">위젯 선택</option>
-                    {missing.map(({id, title}) => <option key={id} value={id}>{title}</option>)}
-                </select>
-                {selected && (
-                    <select aria-label="추가할 위젯 크기" className={buttonClass} value={selectedWidth ?? selected.widths[0]}
-                        onChange={(event) => setSelectedWidth(Number(event.target.value) as WidgetWidth)}>
-                        {selected.widths.map((width) => <option key={width} value={width}>{width}×1</option>)}
-                    </select>
-                )}
-                <button type="button" className={buttonClass} disabled={!selected || isFull} onClick={() => {
-                    if (selected) setPending({id: selected.id, width: selectedWidth ?? selected.widths[0]})
-                    setMessage('')
-                }}>위치 선택</button>
-                <button type="button" className={buttonClass} disabled={isFull} onClick={() => setLinkForm({label: '', url: ''})}>바로가기 추가</button>
+            <div className="flex gap-2">
+                <button type="button" className={buttonClass} aria-expanded={libraryOpen}
+                    onClick={() => setLibraryOpen(!libraryOpen)}>위젯 추가</button>
             </div>
+            {libraryOpen && (
+                <section aria-label="추가할 위젯" className="grid min-w-0 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
+                    <button type="button" className={`${buttonClass} justify-self-start`} disabled={isFull}
+                        onClick={() => setLinkForm({label: '', url: ''})}>링크 추가</button>
+                    {missing.length === 0 && <p className="text-xs text-slate-600">추가할 위젯이 없습니다.</p>}
+                    <ul className="grid max-h-48 grid-cols-2 gap-2 overflow-y-auto overscroll-contain sm:grid-cols-3">
+                        {missing.map((widget) => widget.widths.map((width) => (
+                            <li key={`${widget.id}-${width}`} className="flex min-w-0 items-stretch rounded-lg border border-slate-300 bg-white">
+                                <button type="button" className="min-w-0 flex-1 truncate px-2 py-1.5 text-left text-xs"
+                                    disabled={isFull} aria-label={`${widget.title} ${width}×1 가져오기`}
+                                    onClick={() => {
+                                        setPending({id: widget.id, width})
+                                        setMessage('')
+                                    }}>
+                                    {widget.title} <span className="text-slate-500">{width}×1</span>
+                                </button>
+                                <button type="button" aria-label={`${widget.title} ${width}×1 끌기`} disabled={isFull}
+                                    className="min-h-9 shrink-0 touch-none cursor-grab border-l border-slate-200 px-2 text-xs select-none"
+                                    {...dragControls({id: widget.id, width})}>⠿</button>
+                            </li>
+                        )))}
+                    </ul>
+                </section>
+            )}
             {linkForm && (
                 <form onSubmit={submitLink} className="flex flex-wrap gap-2 rounded-lg border border-slate-200 bg-white p-2">
                     <input aria-label="바로가기 이름" placeholder="바로가기 이름" value={linkForm.label} maxLength={80} required
                         className={`${buttonClass} min-w-0 max-w-full`} onChange={(event) => setLinkForm({...linkForm, label: event.target.value})}/>
                     <input aria-label="바로가기 주소" placeholder="https://" type="url" value={linkForm.url} maxLength={2048} required
                         className={`${buttonClass} min-w-0 grow`} onChange={(event) => setLinkForm({...linkForm, url: event.target.value})}/>
-                    <button type="submit" className={buttonClass}>{linkForm.id ? '이름·주소 적용' : '위젯 목록에 추가'}</button>
+                    <button type="submit" className={buttonClass}>{linkForm.id ? '이름·주소 적용' : '링크 위젯 생성'}</button>
                     <button type="button" className={buttonClass} onClick={() => setLinkForm(null)}>닫기</button>
                 </form>
             )}
             {pending && (
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                     <p role="status">{catalog.get(pending.id)?.title} · {pending.width}×1 · 빈칸을 선택하세요.</p>
+                    {selectedPlacement && selectedEntry && selectedEntry.widths.length > 1 && (
+                        <select aria-label="선택한 위젯 크기" className={buttonClass} value={pending.width}
+                            onChange={(event) => {
+                                const resized = {...pending, width: Number(event.target.value) as WidgetWidth}
+                                if (canPlace(active, resized, selectedPlacement.cell)) {
+                                    place(resized, selectedPlacement.cell)
+                                } else {
+                                    setPending(resized)
+                                    setMessage('이 크기로 들어갈 빈칸을 선택해 주세요.')
+                                }
+                            }}>
+                            {selectedEntry.widths.map((width) => <option key={width} value={width}>{width}×1</option>)}
+                        </select>
+                    )}
                     {selectedEntry?.tile.type === 'LINK' && (
                         <button type="button" className={buttonClass} onClick={() => {
                             const tile = selectedEntry.tile
@@ -130,13 +238,13 @@ export default function WidgetLayoutEditor({widgets, initial, onSave, onCancel, 
             <ul ref={grid} aria-label="편집 중인 위젯" className={gridClass}>
                 {Array.from({length: rowCount * columnCount}, (_, cell) => {
                     const occupied = active.some((entry) => cell >= entry.cell && cell < entry.cell + entry.width)
-                    const valid = pending && canPlace(active, pending, cell)
-                    const highlighted = pending && hoverCell !== null && canPlace(active, pending, hoverCell)
-                        && cell >= hoverCell && cell < hoverCell + pending.width
+                    const valid = highlightedWidget && canPlace(active, highlightedWidget, cell)
+                    const highlighted = highlightedWidget && hoverCell !== null && canPlace(active, highlightedWidget, hoverCell)
+                        && cell >= hoverCell && cell < hoverCell + highlightedWidget.width
                     return (
                         <li key={`cell-${cell}`} data-board-cell={cell} style={position(cell)} className="relative min-w-0">
                             <button type="button" aria-label={`${Math.floor(cell / columnCount) + 1}행 ${cell % columnCount + 1}열`}
-                                disabled={!valid || occupied} onClick={() => { if (pending) place(pending, cell) }}
+                                disabled={!pending || !valid || occupied} onClick={() => { if (pending) place(pending, cell) }}
                                 className={`absolute inset-0 rounded-xl border border-dashed ${highlighted ? 'border-teal-600 bg-teal-200'
                                     : valid && !occupied ? 'border-teal-400 bg-teal-50' : 'border-slate-300 bg-slate-100/40'}`}/>
                         </li>
@@ -150,37 +258,7 @@ export default function WidgetLayoutEditor({widgets, initial, onSave, onCancel, 
                             <button type="button" title={widget.title} aria-label={`${widget.title} 이동`}
                                 aria-pressed={pending?.id === entry.id}
                                 className="min-w-0 touch-none cursor-grab truncate rounded-md bg-slate-100 px-1 py-1 text-left text-xs font-semibold select-none active:cursor-grabbing"
-                                onClick={(event) => {
-                                    if (event.detail === 0 || !pointer.current?.moved) {
-                                        setPending(entry)
-                                        setMessage('')
-                                    }
-                                    pointer.current = null
-                                }}
-                                onPointerDown={(event) => {
-                                    if (event.button !== 0) return
-                                    pointer.current = {x: event.clientX, y: event.clientY, moved: false}
-                                    event.currentTarget.setPointerCapture(event.pointerId)
-                                }}
-                                onPointerMove={(event) => {
-                                    const start = pointer.current
-                                    if (!start) return
-                                    if (!start.moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6) return
-                                    start.moved = true
-                                    setPending(entry)
-                                    setHoverCell(cellAt(event))
-                                }}
-                                onPointerUp={(event) => {
-                                    if (pointer.current?.moved) {
-                                        const cell = cellAt(event)
-                                        if (cell !== null) place(entry, cell)
-                                    }
-                                    setHoverCell(null)
-                                }}
-                                onPointerCancel={() => {
-                                    pointer.current = null
-                                    setHoverCell(null)
-                                }}>
+                                {...dragControls(entry)}>
                                 {widget.title}
                             </button>
                             {widget.content(entry.width)}
@@ -188,9 +266,17 @@ export default function WidgetLayoutEditor({widgets, initial, onSave, onCancel, 
                     )
                 })}
             </ul>
+            {dragged && createPortal(
+                <div aria-hidden="true" className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl border border-teal-500 bg-white/95 p-2 text-xs shadow-lg"
+                    style={{left: dragged.x, top: dragged.y, width: dragged.size, minHeight: (dragged.size + 6) / dragged.width - 6}}>
+                    <p className="truncate font-semibold">{catalog.get(dragged.id)?.title}</p>
+                    {catalog.get(dragged.id)?.content(dragged.width)}
+                </div>,
+                document.body,
+            )}
             <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm md:bottom-2">
-                <button type="button" className={`${buttonClass} border-slate-900 bg-slate-900 text-white`}
-                    disabled={Boolean(pending || linkForm)} onClick={() => void saveBoard()}>{saving ? '저장 중…' : '보드 저장'}</button>
+                <button type="button" className="min-h-9 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40"
+                    onClick={() => void saveBoard()}>{saving ? '저장 중…' : '편집 완료'}</button>
                 <button type="button" className={buttonClass} onClick={onCancel}>편집 취소</button>
             </div>
         </fieldset>

@@ -6,6 +6,8 @@ export type Placement = Widget & {cell: number}
 export type BoardWidget = {
     id: string
     title: string
+    defaultTile?: Extract<BoardTile, {type: 'WIDGET'}>
+    catalogOnly?: boolean
     widths: readonly WidgetWidth[]
     content: (width: WidgetWidth) => ReactNode
 }
@@ -13,7 +15,7 @@ export type BoardEntry = BoardWidget & {tile: BoardTile}
 
 export const columnCount = 4
 export const maxRows = 100
-export const gridClass = 'grid min-w-0 grid-cols-4 auto-rows-[minmax(7.25rem,auto)] gap-1.5 sm:gap-2'
+export const gridClass = 'dashboard-widget-grid grid min-w-0 grid-cols-4 gap-1.5'
 
 export function canPlace(layout: Placement[], widget: Widget, cell: number) {
     if (cell < 0 || cell >= maxRows * columnCount || cell % columnCount + widget.width > columnCount) return false

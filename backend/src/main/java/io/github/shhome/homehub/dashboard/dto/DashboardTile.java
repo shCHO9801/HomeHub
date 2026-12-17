@@ -13,12 +13,18 @@ public record DashboardTile(
         @Positive Long deviceId,
         Widget widget,
         Integer cell,
-        Integer width
+        Integer width,
+        Metric metric,
+        Boolean inLibrary
 ) {
     public enum Type {
         LINK,
         DEVICE,
         WIDGET
+    }
+
+    public enum Metric {
+        CPU, MEMORY, STORAGE
     }
 
     public enum Widget {

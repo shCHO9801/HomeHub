@@ -2,10 +2,11 @@ import {getCsrfToken} from '../auth/api'
 
 export type WidgetWidth = 1 | 2 | 4
 export type WidgetKind = 'SERVER' | 'NAS' | 'DOCKER' | 'PORTS' | 'SERVICES' | 'INCIDENTS'
+export type WidgetMetric = 'CPU' | 'MEMORY' | 'STORAGE'
 export type BoardTile = (
-    | {type: 'LINK'; label: string; url: string}
+    | {type: 'LINK'; label: string; url: string; inLibrary?: true}
     | {type: 'DEVICE'; deviceId: number}
-    | {type: 'WIDGET'; widget: WidgetKind}
+    | {type: 'WIDGET'; widget: WidgetKind; metric?: WidgetMetric}
 ) & {cell?: number; width?: WidgetWidth}
 
 const endpoint = '/api/dashboard/board'

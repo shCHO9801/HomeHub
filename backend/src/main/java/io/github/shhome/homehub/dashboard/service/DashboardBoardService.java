@@ -91,7 +91,8 @@ public class DashboardBoardService {
         return switch (tile.type()) {
             case LINK -> validateLink(tile);
             case DEVICE -> {
-                if (tile.deviceId() == null || tile.label() != null || tile.url() != null || tile.widget() != null) {
+                if (tile.deviceId() == null || tile.label() != null || tile.url() != null || tile.widget() != null
+                        || tile.metric() != null || tile.inLibrary() != null) {
                     throw new BusinessException(INVALID_REQUEST);
                 }
 
@@ -103,7 +104,9 @@ public class DashboardBoardService {
             }
             case WIDGET -> {
                 if (tile.widget() == null || tile.label() != null || tile.url() != null
-                        || tile.deviceId() != null || tile.cell() == null) {
+                        || tile.deviceId() != null || tile.cell() == null || tile.inLibrary() != null
+                        || (tile.metric() != null && (tile.widget() != DashboardTile.Widget.SERVER
+                        && tile.widget() != DashboardTile.Widget.NAS || !Integer.valueOf(1).equals(tile.width())))) {
                     throw new BusinessException(INVALID_REQUEST);
                 }
                 yield tile;
@@ -116,19 +119,21 @@ public class DashboardBoardService {
         if (!positioned) return;
 
         Set<Integer> occupied = new HashSet<>();
-        Set<DashboardTile.Widget> widgets = new HashSet<>();
+        Set<WidgetSelection> widgets = new HashSet<>();
         for (DashboardTile tile : tiles) {
+            if (Boolean.TRUE.equals(tile.inLibrary())) continue;
+
             Integer cell = tile.cell();
             Integer width = tile.width();
             boolean compact = tile.type() != DashboardTile.Type.WIDGET
-                    || tile.widget() == DashboardTile.Widget.PORTS;
+                    || tile.widget() == DashboardTile.Widget.PORTS || tile.metric() != null;
             if (cell == null || cell < 0 || cell >= 400 || width == null
                     || (width != 2 && width != (compact ? 1 : 4))
                     || cell % 4 + width > 4) {
                 throw new BusinessException(INVALID_REQUEST);
             }
 
-            if (tile.widget() != null && !widgets.add(tile.widget())) {
+            if (tile.widget() != null && !widgets.add(new WidgetSelection(tile.widget(), tile.metric()))) {
                 throw new BusinessException(INVALID_REQUEST);
             }
 
@@ -141,7 +146,8 @@ public class DashboardBoardService {
     private DashboardTile validateLink(DashboardTile tile) {
         if (tile.label() == null || tile.label().isBlank()
                 || tile.url() == null || tile.url().isBlank()
-                || tile.deviceId() != null || tile.widget() != null) {
+                || tile.deviceId() != null || tile.widget() != null || tile.metric() != null
+                || (tile.inLibrary() != null && (!tile.inLibrary() || tile.cell() != null || tile.width() != null))) {
             throw new BusinessException(INVALID_REQUEST);
         }
 
@@ -164,7 +170,9 @@ public class DashboardBoardService {
                 DashboardTile.Type.LINK,
                 tile.label().strip(),
                 url,
-                null, null, tile.cell(), tile.width()
+                null, null, tile.cell(), tile.width(), null, tile.inLibrary()
         );
+    }
+    private record WidgetSelection(DashboardTile.Widget widget, DashboardTile.Metric metric) {
     }
 }

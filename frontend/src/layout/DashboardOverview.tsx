@@ -4,7 +4,6 @@ import DashboardBoard from '../dashboard/DashboardBoard'
 import type {BoardWidget} from '../dashboard/boardLayout'
 import MonitoringAlertPanel from '../monitoring/MonitoringAlertPanel'
 import type {ServerStatusResponse} from '../monitoring/api'
-import {formatUptime} from '../monitoring/format'
 import {getSynologyStorageStatus, type SynologyStorageResponse} from '../synology/api'
 
 const detailLabels = {
@@ -44,8 +43,8 @@ function Meter({label, value, kind}: {label: string; value?: number | null; kind
     const usage = value != null && Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : null
 
     return (
-        <div className="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2">
-            <dt className="truncate text-xs font-medium text-slate-700" title={label}>{label}</dt>
+        <div className="grid min-w-0 gap-0.5">
+            <dt className="truncate text-[10px] font-medium text-slate-700" title={label}>{label}</dt>
             <dd className="min-w-0">
                 <span className="sr-only">{usage === null ? '수집값 없음' : `${usage.toFixed(1)}%`}</span>
                 {usage === null ? (
@@ -56,6 +55,22 @@ function Meter({label, value, kind}: {label: string; value?: number | null; kind
                     </div>
                 )}
             </dd>
+        </div>
+    )
+}
+
+function ResourceDonut({label, value, color}: {label: string; value?: number | null; color: string}) {
+    const usage = value != null && Number.isFinite(value) ? Math.round(Math.min(100, Math.max(0, value))) : null
+    return (
+        <div
+            role="img"
+            aria-label={`${label} ${usage === null ? '수집값 없음' : `${usage}%`}`}
+            className="mx-auto grid size-8 place-items-center rounded-full sm:size-12"
+            style={{background: `conic-gradient(${color} ${usage ?? 0}%, #e2e8f0 0)`}}
+        >
+            <span aria-hidden="true" className="grid size-[76%] place-items-center rounded-full bg-white text-[9px] font-semibold tabular-nums sm:text-xs">
+                {usage === null ? '—' : `${usage}%`}
+            </span>
         </div>
     )
 }
@@ -116,45 +131,47 @@ export default function DashboardOverview(props: Props) {
         : `실행 ${props.runningContainers}/${props.totalContainers} · 이상 ${props.problemContainers}`
     const portSummary = props.portsLoading ? '확인 중…' : props.portsFailed ? '조회 실패' : `${props.portCount}개 바인딩 · 검색`
 
+    const serverMetrics = [online ? server.cpuUsagePercent : null, online ? server.memory?.usagePercent : null,
+        online ? server.disk?.usagePercent : null]
+    const nasMetrics = [nas?.system?.cpuUsagePercent, nas?.system?.memoryUsagePercent, volume?.usagePercent]
+    const resources = [
+        {metric: 'CPU', label: 'CPU', color: '#2563eb', kind: 'cpu'},
+        {metric: 'MEMORY', label: '메모리', color: '#7c3aed', kind: 'memory'},
+        {metric: 'STORAGE', label: '저장공간', color: '#0d9488', kind: 'storage'},
+    ] as const
+
     const monitoringWidgets: BoardWidget[] = [
-        {
-            id: 'server',
-            title: '미니 PC',
-            widths: [2, 4],
-            content: (width) => (
-                <>
-                    <Status healthy={online}>{loading ? '확인 중…' : online ? '서버 온라인' : '상태 확인 불가'}</Status>
-                    {error && <p className="text-xs text-slate-600">{error}</p>}
-                    {width === 4 && online && server.uptimeSeconds != null && <p className="text-xs text-slate-600">가동 {formatUptime(server.uptimeSeconds)}</p>}
-                    <dl className="grid gap-0.5">
-                        <Meter kind="cpu" label="CPU" value={online ? server.cpuUsagePercent : null}/>
-                        {width === 4 && <Meter kind="memory" label="메모리" value={online ? server.memory?.usagePercent : null}/>}
-                        {width === 4 && <Meter kind="storage" label="디스크" value={online ? server.disk?.usagePercent : null}/>}
-                    </dl>
-                </>
-            ),
-        },
-        {
-            id: 'nas',
-            title: 'NAS',
-            widths: [4, 2],
-            content: (width) => (
-                <>
-                    <Status healthy={nasHealthy}>
-                        {nas === undefined ? '확인 중…' : nas?.stale ? '이전 수집값' : nasHealthy ? '응답 정상' : '상태 확인 불가'}
-                    </Status>
-                    {storageWarning && <p className="text-xs text-amber-800">저장소 확인 필요</p>}
-                    {width === 4 && nas?.system?.temperatureCelsius != null && (
-                        <p className="text-xs text-slate-600">시스템 온도 {nas.system.temperatureCelsius}°C</p>
-                    )}
-                    <dl className="grid gap-0.5">
-                        {width === 4 && <Meter kind="cpu" label="CPU" value={nas?.system?.cpuUsagePercent}/>}
-                        {width === 4 && <Meter kind="memory" label="메모리" value={nas?.system?.memoryUsagePercent}/>}
-                        <Meter kind="storage" label={volume?.name ?? '볼륨'} value={volume?.usagePercent}/>
-                    </dl>
-                </>
-            ),
-        },
+        ...([
+            {kind: 'SERVER', title: '미니 PC', values: serverMetrics, healthy: online,
+                status: loading ? '확인 중…' : online ? '서버 온라인' : '상태 확인 불가', warning: error},
+            {kind: 'NAS', title: 'NAS', values: nasMetrics, healthy: nasHealthy,
+                status: nas === undefined ? '확인 중…' : nas?.stale ? '이전 수집값' : nasHealthy ? '응답 정상' : '상태 확인 불가',
+                warning: storageWarning ? '저장소 확인 필요' : null},
+        ] as const).flatMap(({kind, title, values, healthy, status, warning}): BoardWidget[] => [
+            {
+                id: kind,
+                title,
+                widths: [2],
+                defaultTile: {type: 'WIDGET', widget: kind},
+                content: () => (
+                    <>
+                        <Status healthy={healthy}>{warning ?? status}</Status>
+                        <dl className="grid grid-cols-3 gap-1.5">
+                            {resources.map(({label, kind: meterKind}, index) => (
+                                <Meter key={meterKind} kind={meterKind} label={label} value={values[index]}/>
+                            ))}
+                        </dl>
+                    </>
+                ),
+            },
+            ...resources.map(({metric, label, color}, index): BoardWidget => ({
+                id: `${kind}-${metric}`,
+                title: `${title} ${label}`,
+                widths: [1],
+                defaultTile: {type: 'WIDGET', widget: kind, metric},
+                content: () => <ResourceDonut label={label} value={values[index]} color={color}/>,
+            })),
+        ]),
         ...([
             ['docker', dockerSummary, '컨테이너 목록과 상태'],
             ['services', '서비스 상세', '서비스 응답 상태와 지연 시간'],

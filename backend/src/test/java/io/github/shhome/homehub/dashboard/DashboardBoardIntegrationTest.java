@@ -63,4 +63,28 @@ class DashboardBoardIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tiles[1].cell").value(13));
     }
+
+    @Test
+    void savesIndependentResourceWidgetsAndKeepsUnplacedLinksInLibrary() throws Exception {
+        jdbc.update("""
+                INSERT INTO users (username, password_hash, role)
+                VALUES ('board-widget-library', 'unused', 'MEMBER')
+                """);
+        var member = user("board-widget-library").roles("MEMBER");
+
+        mvc.perform(put(BOARD).with(member).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tiles":[{"type":"WIDGET","widget":"NAS","metric":"CPU","cell":0,"width":1},
+                                  {"type":"WIDGET","widget":"NAS","metric":"MEMORY","cell":2,"width":1},
+                                  {"type":"LINK","label":"Docs","url":"https://example.com","inLibrary":true}]}
+                                """))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get(BOARD).with(member))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tiles[0].metric").value("CPU"))
+                .andExpect(jsonPath("$.tiles[1].cell").value(2))
+                .andExpect(jsonPath("$.tiles[2].inLibrary").value(true))
+                .andExpect(jsonPath("$.tiles[2].cell").doesNotExist());
+    }
 }
