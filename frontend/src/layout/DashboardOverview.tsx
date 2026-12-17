@@ -1,103 +1,45 @@
-import {useEffect, useRef, useState, type ReactNode} from 'react'
+import {useEffect, useState} from 'react'
 import {Link} from 'react-router'
-import DevicesPage from '../devices/DevicesPage'
 import MonitoringAlertPanel from '../monitoring/MonitoringAlertPanel'
 import type {ServerStatusResponse} from '../monitoring/api'
-import {formatUptime} from '../monitoring/format'
 import {getSynologyStorageStatus, type SynologyStorageResponse} from '../synology/api'
 
-const detailLabels = {
-    server: '미니 PC',
-    nas: 'NAS',
-    docker: 'Docker',
-    ports: '포트',
-    services: '서비스 상태',
-    incidents: '장애 이력',
-}
-
-type Detail = keyof typeof detailLabels
-
-type Props = {
+type OverviewProps = {
     server: ServerStatusResponse | null
     loading: boolean
     error: string | null
-    runningContainers: number
-    totalContainers: number
-    problemContainers: number
-    dockerLoading: boolean
-    dockerFailed: boolean
-    portCount: number
-    portsLoading: boolean
-    portsFailed: boolean
-    isAdmin: boolean
-    details: Record<Detail, ReactNode>
 }
 
-const tileClass = 'min-w-0 rounded-2xl border border-slate-200 bg-[#f8fafc] text-left shadow-sm transition-colors hover:border-teal-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700'
+const cardClass = 'flex min-w-0 flex-col gap-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-colors hover:border-teal-500 focus-visible:outline-2 focus-visible:outline-teal-600'
 
-const meterColors = {
-    cpu: 'bg-blue-600',
-    memory: 'bg-violet-600',
-    storage: 'bg-teal-600',
+function percent(value: number | null | undefined) {
+    return value == null ? '—' : `${value.toFixed(1)}%`
 }
 
-function Meter({label, value, kind}: {label: string; value?: number | null; kind: keyof typeof meterColors}) {
-    const usage = value != null && Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : null
-
+function UsageBar({label, value}: {label: string; value?: number | null}) {
     return (
-        <div className="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2">
-            <dt className="truncate text-xs font-medium text-slate-700" title={label}>{label}</dt>
-            <dd className="min-w-0">
-                <span className="sr-only">{usage === null ? '수집값 없음' : `${usage.toFixed(1)}%`}</span>
-                {usage === null ? (
-                    <div aria-hidden="true" className="h-1.5 rounded-full border border-dashed border-slate-300"/>
-                ) : (
-                    <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-slate-200">
-                        <div className={`h-full rounded-full ${meterColors[kind]}`} style={{width: `${usage}%`}}/>
-                    </div>
-                )}
-            </dd>
+        <div>
+            <div className="flex items-center justify-between gap-2 text-sm">
+                <dt className="text-slate-600">{label}</dt>
+                <dd className="font-semibold tabular-nums">{percent(value)}</dd>
+            </div>
+            {value != null && (
+                <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full rounded-full bg-teal-500" style={{width: `${Math.min(100, Math.max(0, value))}%`}}/>
+                </div>
+            )}
         </div>
     )
 }
 
-function Status({healthy, children}: {healthy: boolean; children: ReactNode}) {
-    return (
-        <span className="inline-flex items-center gap-1.5 text-xs text-slate-700">
-            <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${healthy ? 'bg-emerald-600' : 'bg-slate-400'}`}/>
-            {children}
-        </span>
-    )
+function badgeClass(healthy: boolean) {
+    return `rounded-full px-3 py-1 text-xs font-medium ${healthy
+        ? 'bg-emerald-100 text-emerald-800'
+        : 'bg-slate-100 text-slate-700'}`
 }
 
-function DetailPanel({title, onClose, children}: {title: string; onClose: () => void; children: ReactNode}) {
-    const dialog = useRef<HTMLDialogElement>(null)
-
-    useEffect(() => {
-        const panel = dialog.current
-        panel?.showModal()
-        return () => panel?.close()
-    }, [])
-
-    return (
-        <dialog
-            ref={dialog}
-            aria-labelledby="home-detail-title"
-            onCancel={onClose}
-            className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[88dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-2xl bg-slate-100 text-slate-950 backdrop:bg-slate-950/45 sm:inset-y-0 sm:right-0 sm:left-auto sm:h-dvh sm:max-h-none sm:w-[min(56rem,92vw)] sm:rounded-none"
-        >
-            <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
-                <h2 id="home-detail-title" className="font-semibold">{title}</h2>
-                <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">닫기</button>
-            </header>
-            <div className="space-y-4 p-3 sm:p-6">{children}</div>
-        </dialog>
-    )
-}
-
-export default function DashboardOverview(props: Props) {
+export default function DashboardOverview({server, loading, error}: OverviewProps) {
     const [nas, setNas] = useState<SynologyStorageResponse | null | undefined>()
-    const [detail, setDetail] = useState<Detail | null>(null)
 
     useEffect(() => {
         let active = true
@@ -108,81 +50,48 @@ export default function DashboardOverview(props: Props) {
         return () => { active = false }
     }, [])
 
-    const {server, loading, error} = props
-    const online = !loading && !error && server?.status === 'ONLINE'
-    const nasHealthy = nas?.status === 'AVAILABLE' && !nas.stale
-    const volume = nas?.volumes?.[0]
-    const storageWarning = nas?.storageItems?.some(({health}) => health === 'WARNING' || health === 'CRITICAL')
-    const dockerSummary = props.dockerLoading ? '확인 중…' : props.dockerFailed ? '조회 실패'
-        : `실행 ${props.runningContainers}/${props.totalContainers} · 이상 ${props.problemContainers}`
-    const portSummary = props.portsLoading ? '확인 중…' : props.portsFailed ? '조회 실패' : `${props.portCount}개 바인딩 · 검색`
-
     return (
-        <div className="mx-auto grid max-w-6xl gap-5">
+        <div className="space-y-6">
             <MonitoringAlertPanel/>
-
-            <div className="grid gap-3 md:grid-cols-2">
-                <button type="button" aria-haspopup="dialog" className={`${tileClass} px-3 py-2.5 sm:px-4`} onClick={() => setDetail('server')}>
+            <div className="grid gap-4 lg:grid-cols-2">
+                <Link to="/server" className={cardClass}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold">미니 PC</span>
-                        <Status healthy={online}>{loading ? '확인 중…' : online ? '서버 온라인' : '상태 확인 불가'}</Status>
-                    </div>
-                    <dl className="mt-2 grid gap-0.5">
-                        <Meter kind="cpu" label="CPU" value={online ? server.cpuUsagePercent : null}/>
-                        <Meter kind="memory" label="메모리" value={online ? server.memory?.usagePercent : null}/>
-                        <Meter kind="storage" label="디스크" value={online ? server.disk?.usagePercent : null}/>
-                    </dl>
-                    <p className="mt-1.5 text-xs text-slate-600">
-                        {error ?? (online && server.uptimeSeconds != null ? `가동 ${formatUptime(server.uptimeSeconds)}` : '자원 상세 보기')}
-                    </p>
-                </button>
-                <button type="button" aria-haspopup="dialog" className={`${tileClass} px-3 py-2.5 sm:px-4`} onClick={() => setDetail('nas')}>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold">NAS</span>
-                        <Status healthy={nasHealthy}>
-                            {nas === undefined ? '확인 중…' : nas?.stale ? '마지막 정상 수집값' : nasHealthy ? '응답 정상' : '상태 확인 불가'}
-                        </Status>
-                    </div>
-                    <dl className="mt-2 grid gap-0.5">
-                        <Meter kind="cpu" label="CPU" value={nas?.system?.cpuUsagePercent}/>
-                        <Meter kind="memory" label="메모리" value={nas?.system?.memoryUsagePercent}/>
-                        <Meter kind="storage" label={volume?.name ?? '볼륨'} value={volume?.usagePercent}/>
-                    </dl>
-                    <p className="mt-1.5 text-xs text-slate-600">
-                        {storageWarning ? '저장소 상태 확인 필요' : nas?.system?.temperatureCelsius != null ? `시스템 온도 ${nas.system.temperatureCelsius}°C` : '저장소 상세 보기'}
-                    </p>
-                </button>
-            </div>
-
-            <DevicesPage compact/>
-
-            <nav aria-label="홈 모니터링" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                {([
-                    ['docker', dockerSummary],
-                    ['ports', portSummary],
-                    ['services', '응답 상태와 지연 시간'],
-                    ['incidents', '장애와 수집 공백'],
-                ] as const).map(([id, summary]) => (
-                    <button key={id} type="button" aria-haspopup="dialog" className={`${tileClass} px-3 py-3 sm:px-4`} onClick={() => setDetail(id)}>
-                        <span className="flex items-center justify-between gap-2 text-sm font-semibold">
-                            {detailLabels[id]} <span aria-hidden="true" className="text-slate-500">↗</span>
+                        <h2 className="text-xl font-semibold">미니 PC</h2>
+                        <span className={badgeClass(!loading && !error && server?.status === 'ONLINE')}>
+                            {loading ? '서버 상태 확인 중…' : !error && server?.status === 'ONLINE'
+                                ? '서버 온라인' : '상태 확인 불가'}
                         </span>
-                        <span className="mt-1 block text-xs text-slate-600">{summary}</span>
-                    </button>
-                ))}
-            </nav>
-            {props.isAdmin && (
-                <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-                    <Link className="font-medium text-teal-800 hover:underline" to="/admin/devices">장비 관리</Link>
-                    <Link className="font-medium text-teal-800 hover:underline" to="/admin/accounts">계정 등록</Link>
-                </div>
-            )}
-
-            {detail && (
-                <DetailPanel title={detailLabels[detail]} onClose={() => setDetail(null)}>
-                    {props.details[detail]}
-                </DetailPanel>
-            )}
+                    </div>
+                    {error && <p className="text-sm text-amber-800">{error}</p>}
+                    <dl className="grid gap-4">
+                        <UsageBar label="CPU" value={server?.cpuUsagePercent}/>
+                        <UsageBar label="메모리" value={server?.memory?.usagePercent}/>
+                        <UsageBar label="디스크" value={server?.disk?.usagePercent}/>
+                    </dl>
+                    <span className="mt-auto border-t border-slate-100 pt-4 text-sm font-semibold text-teal-800">미니 PC 상세 →</span>
+                </Link>
+                <Link to="/nas" className={cardClass}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="text-xl font-semibold">NAS</h2>
+                        <span className={badgeClass(nas?.status === 'AVAILABLE' && !nas.stale)}>
+                        {nas === undefined ? 'NAS 상태 확인 중…' : nas?.stale
+                            ? '마지막 정상 수집값 표시'
+                            : nas?.status === 'AVAILABLE' ? 'NAS 응답 정상' : 'NAS 상태 확인 불가'}
+                        </span>
+                    </div>
+                    <dl className="grid gap-4">
+                        <UsageBar label="CPU" value={nas?.system?.cpuUsagePercent}/>
+                        <UsageBar label="메모리" value={nas?.system?.memoryUsagePercent}/>
+                        {nas?.volumes?.length ? nas.volumes.map((volume) => (
+                            <UsageBar key={volume.path} label={volume.name} value={volume.usagePercent}/>
+                        )) : <UsageBar label="볼륨"/>}
+                    </dl>
+                    {nas?.storageItems?.some(({health}) => health === 'WARNING' || health === 'CRITICAL') && (
+                        <p className="mt-3 text-sm text-amber-800">저장소 상태를 확인해 주세요.</p>
+                    )}
+                    <span className="mt-auto border-t border-slate-100 pt-4 text-sm font-semibold text-teal-800">NAS 상세 →</span>
+                </Link>
+            </div>
         </div>
     )
 }

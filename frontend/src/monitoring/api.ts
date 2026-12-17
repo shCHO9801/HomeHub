@@ -149,9 +149,7 @@ export async function getPorts(): Promise<PortStatusResponse[]> {
             throw new Error()
         }
 
-        const ports: unknown = await response.json()
-        if (!Array.isArray(ports)) throw new Error()
-        return ports
+        return (await response.json()) as PortStatusResponse[]
     } catch {
         throw new Error(
             '사용 중인 포트 정보를 불러오지 못했습니다.',
@@ -174,9 +172,7 @@ export async function getDockerContainers(): Promise<
             throw new Error()
         }
 
-        const containers: unknown = await response.json()
-        if (!Array.isArray(containers)) throw new Error()
-        return containers
+        return (await response.json()) as DockerContainerResponse[]
     } catch {
         throw new Error(
             'Docker 컨테이너 정보를 불러오지 못했습니다.',
