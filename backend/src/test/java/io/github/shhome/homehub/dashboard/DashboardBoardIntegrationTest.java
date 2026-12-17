@@ -76,7 +76,8 @@ class DashboardBoardIntegrationTest {
                         .content("""
                                 {"tiles":[{"type":"WIDGET","widget":"NAS","metric":"CPU","cell":0,"width":1},
                                   {"type":"WIDGET","widget":"NAS","metric":"MEMORY","cell":2,"width":1},
-                                  {"type":"LINK","label":"Docs","url":"https://example.com","inLibrary":true}]}
+                                  {"type":"LINK","label":"Docs","url":"https://example.com","inLibrary":true},
+                                  {"type":"WIDGET","widget":"SERVICES","cell":3,"width":1}]}
                                 """))
                 .andExpect(status().isNoContent());
 
@@ -85,6 +86,7 @@ class DashboardBoardIntegrationTest {
                 .andExpect(jsonPath("$.tiles[0].metric").value("CPU"))
                 .andExpect(jsonPath("$.tiles[1].cell").value(2))
                 .andExpect(jsonPath("$.tiles[2].inLibrary").value(true))
-                .andExpect(jsonPath("$.tiles[2].cell").doesNotExist());
+                .andExpect(jsonPath("$.tiles[2].cell").doesNotExist())
+                .andExpect(jsonPath("$.tiles[3].width").value(1));
     }
 }

@@ -44,7 +44,9 @@ export default function DashboardBoard({monitoringWidgets, onWidgetOpen}: {
         if (tile.type === 'WIDGET') {
             const id = tile.metric ? `${tile.widget}-${tile.metric}` : tile.widget
             const widget = monitoringById.get(id)
-            return widget ? {...widget, id, tile} : null
+            const compact = tile.widget === 'SERVICES' || tile.widget === 'INCIDENTS'
+            const displayedTile = compact && tile.cell !== undefined ? {...tile, width: 1 as const} : tile
+            return widget ? {...widget, id, tile: displayedTile} : null
         }
         if (tile.type === 'DEVICE') {
             const device = devicesById.get(tile.deviceId)
@@ -161,7 +163,7 @@ export default function DashboardBoard({monitoringWidgets, onWidgetOpen}: {
                         {placed.map(({id, cell, width}) => {
                             const widget = catalog.get(id)!
                             const {tile} = widget
-                            const tileClass = 'grid h-full w-full min-w-0 content-start gap-0.5 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 text-left sm:p-2 shadow-sm hover:border-teal-600 focus-visible:outline-2 focus-visible:outline-teal-700'
+                            const tileClass = 'grid h-full w-full min-w-0 content-center gap-0.5 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 text-left sm:p-2 shadow-sm hover:border-teal-600 focus-visible:outline-2 focus-visible:outline-teal-700'
                             if (tile.type === 'DEVICE') {
                                 const device = devicesById.get(tile.deviceId)!
                                 return (

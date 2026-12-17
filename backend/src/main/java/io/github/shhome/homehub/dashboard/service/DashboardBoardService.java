@@ -127,8 +127,10 @@ public class DashboardBoardService {
             Integer width = tile.width();
             boolean compact = tile.type() != DashboardTile.Type.WIDGET
                     || tile.widget() == DashboardTile.Widget.PORTS || tile.metric() != null;
-            if (cell == null || cell < 0 || cell >= 400 || width == null
-                    || (width != 2 && width != (compact ? 1 : 4))
+            boolean launcher = tile.widget() == DashboardTile.Widget.SERVICES
+                    || tile.widget() == DashboardTile.Widget.INCIDENTS;
+            boolean supportedWidth = width != null && (width == 2 || width == (compact ? 1 : 4) || (launcher && width == 1));
+            if (cell == null || cell < 0 || cell >= 400 || !supportedWidth
                     || cell % 4 + width > 4) {
                 throw new BusinessException(INVALID_REQUEST);
             }

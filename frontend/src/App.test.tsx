@@ -804,7 +804,8 @@ it('크기와 빈칸을 포함한 보드를 저장하고 다시 열면 같은 �
   fireEvent.change(screen.getByRole('textbox', {name: '바로가기 주소'}), {target: {value: 'https://nas.example.com/'}})
   fireEvent.click(screen.getByRole('button', {name: '링크 위젯 생성'}))
   fireEvent.click(screen.getByRole('button', {name: 'DSM 2×1 가져오기'}))
-  fireEvent.click(grid.getByRole('button', {name: '1행 1열'}))
+  expect(screen.queryByRole('region', {name: '추가할 위젯'})).not.toBeInTheDocument()
+  expect(grid.getByRole('button', {name: 'DSM 이동'}).closest('li')).toHaveStyle({gridColumn: '1 / span 2', gridRow: '1'})
   fireEvent.click(screen.getByRole('button', {name: '편집 완료'}))
 
   await screen.findByRole('link', {name: /DSM/})
@@ -838,7 +839,7 @@ it('크기와 빈칸을 포함한 보드를 저장하고 다시 열면 같은 �
   expect(within(cpuPreview).getByRole('img', {name: /^CPU/})).toBeInTheDocument()
   fireEvent.click(cpuPreview)
   const edited = within(screen.getByRole('list', {name: '편집 중인 위젯'}))
-  fireEvent.click(edited.getByRole('button', {name: '1행 1열'}))
+  expect(screen.queryByRole('region', {name: '추가할 위젯'})).not.toBeInTheDocument()
   fireEvent.click(edited.getByRole('button', {name: 'NAS CPU 이동'}))
   fireEvent.click(screen.getByRole('button', {name: '편집 완료'}))
   await screen.findByRole('button', {name: /^NAS CPU/})
@@ -851,6 +852,33 @@ it('크기와 빈칸을 포함한 보드를 저장하고 다시 열면 같은 �
   fireEvent.click(screen.getByRole('button', {name: '위젯 추가'}))
   expect(screen.getByRole('button', {name: 'DSM 1×1 가져오기'})).toBeInTheDocument()
   expect(screen.queryByRole('button', {name: 'NAS CPU 1×1 가져오기'})).not.toBeInTheDocument()
+})
+
+it('보드가 가득 차면 위젯을 추가하지 않고 목록을 열어 둔다', async () => {
+  const fetchMock = mockAuthenticatedDashboard(normalAlertSummary)
+  const defaultFetch = fetchMock.getMockImplementation()!
+  fetchMock.mockImplementation((input, init) => {
+    if (input === '/api/devices') return Promise.resolve(jsonResponse([]))
+    if (input === '/api/dashboard/board') {
+      return Promise.resolve(jsonResponse({
+        tiles: Array.from({length: 50}, (_, cell) => ({
+          type: 'LINK', label: `링크 ${cell}`, url: 'https://example.com/', cell, width: 1,
+        })),
+      }))
+    }
+    return defaultFetch(input, init)
+  })
+
+  renderApp()
+  await screen.findByRole('link', {name: /^링크 0/})
+  const edit = screen.getByRole('button', {name: '보드 편집'})
+  await waitFor(() => expect(edit).toBeEnabled())
+  fireEvent.click(edit)
+  fireEvent.click(screen.getByRole('button', {name: '위젯 추가'}))
+  fireEvent.click(screen.getByRole('button', {name: '서비스 상태 1×1 가져오기'}))
+  expect(screen.getByRole('alert')).toHaveTextContent('최대 50개')
+  expect(screen.getByRole('region', {name: '추가할 위젯'})).toBeInTheDocument()
+  expect(screen.queryByRole('button', {name: '서비스 상태 이동'})).not.toBeInTheDocument()
 })
 
 describe('App 모니터링 경고', () => {

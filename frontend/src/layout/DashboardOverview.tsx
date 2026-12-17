@@ -179,13 +179,26 @@ export default function DashboardOverview(props: Props) {
         ]),
         ...([
             ['docker', dockerSummary, '컨테이너 목록과 상태'],
-            ['services', '서비스 상세', '서비스 응답 상태와 지연 시간'],
-            ['incidents', '장애 상세', '외부 접속 장애와 수집 공백'],
         ] as const).map(([id, summary, description]): BoardWidget => ({
             id,
             title: detailLabels[id],
             widths: [2, 4],
             content: (width) => <p className="text-xs text-slate-600">{summary}{width === 4 && <><br/>{description}</>}</p>,
+        })),
+        ...([
+            ['services', '▤'],
+            ['incidents', '◷'],
+        ] as const).map(([id, icon]): BoardWidget => ({
+            id,
+            title: detailLabels[id],
+            widths: [1],
+            content: () => null,
+            face: () => (
+                <span className="grid justify-items-center gap-0.5 text-center">
+                    <span aria-hidden="true" className="text-lg leading-5 text-teal-700 sm:text-2xl sm:leading-7">{icon}</span>
+                    <span className="max-w-full truncate text-[10px] font-semibold sm:text-xs">{detailLabels[id]}</span>
+                </span>
+            ),
         })),
         {
             id: 'ports',
