@@ -35,7 +35,13 @@ type Props = {
 
 const tileClass = 'min-w-0 rounded-2xl border border-slate-200 bg-[#f8fafc] text-left shadow-sm transition-colors hover:border-teal-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700'
 
-function Meter({label, value}: {label: string; value?: number | null}) {
+const meterColors = {
+    cpu: 'bg-blue-600',
+    memory: 'bg-violet-600',
+    storage: 'bg-teal-600',
+}
+
+function Meter({label, value, kind}: {label: string; value?: number | null; kind: keyof typeof meterColors}) {
     return (
         <div className="min-w-0">
             <dt className="text-xs text-slate-600">{label}</dt>
@@ -43,7 +49,7 @@ function Meter({label, value}: {label: string; value?: number | null}) {
                 {value == null ? '—' : `${value.toFixed(1)}%`}
             </dd>
             <div aria-hidden="true" className="mt-2 h-1 overflow-hidden rounded-full bg-slate-200">
-                <div className="h-full rounded-full bg-teal-600" style={{width: `${Math.min(100, Math.max(0, value ?? 0))}%`}}/>
+                <div className={`h-full rounded-full ${meterColors[kind]}`} style={{width: `${Math.min(100, Math.max(0, value ?? 0))}%`}}/>
             </div>
         </div>
     )
@@ -107,7 +113,7 @@ export default function DashboardOverview(props: Props) {
 
     return (
         <div className="mx-auto grid max-w-6xl gap-5">
-            <MonitoringAlertPanel compact/>
+            <MonitoringAlertPanel/>
 
             <div className="grid gap-3 md:grid-cols-2">
                 <button type="button" aria-haspopup="dialog" className={`${tileClass} p-4`} onClick={() => setDetail('server')}>
@@ -116,9 +122,9 @@ export default function DashboardOverview(props: Props) {
                         <Status healthy={online}>{loading ? '확인 중…' : online ? '서버 온라인' : '상태 확인 불가'}</Status>
                     </div>
                     <dl className="mt-4 grid grid-cols-3 gap-3">
-                        <Meter label="CPU" value={online ? server.cpuUsagePercent : null}/>
-                        <Meter label="메모리" value={online ? server.memory?.usagePercent : null}/>
-                        <Meter label="디스크" value={online ? server.disk?.usagePercent : null}/>
+                        <Meter kind="cpu" label="CPU" value={online ? server.cpuUsagePercent : null}/>
+                        <Meter kind="memory" label="메모리" value={online ? server.memory?.usagePercent : null}/>
+                        <Meter kind="storage" label="디스크" value={online ? server.disk?.usagePercent : null}/>
                     </dl>
                     <p className="mt-3 text-xs text-slate-600">
                         {error ?? (online && server.uptimeSeconds != null ? `가동 ${formatUptime(server.uptimeSeconds)}` : '자원 상세 보기')}
@@ -132,9 +138,9 @@ export default function DashboardOverview(props: Props) {
                         </Status>
                     </div>
                     <dl className="mt-4 grid grid-cols-3 gap-3">
-                        <Meter label="CPU" value={nas?.system?.cpuUsagePercent}/>
-                        <Meter label="메모리" value={nas?.system?.memoryUsagePercent}/>
-                        <Meter label={volume?.name ?? '볼륨'} value={volume?.usagePercent}/>
+                        <Meter kind="cpu" label="CPU" value={nas?.system?.cpuUsagePercent}/>
+                        <Meter kind="memory" label="메모리" value={nas?.system?.memoryUsagePercent}/>
+                        <Meter kind="storage" label={volume?.name ?? '볼륨'} value={volume?.usagePercent}/>
                     </dl>
                     <p className="mt-3 text-xs text-slate-600">
                         {storageWarning ? '저장소 상태 확인 필요' : nas?.system?.temperatureCelsius != null ? `시스템 온도 ${nas.system.temperatureCelsius}°C` : '저장소 상세 보기'}

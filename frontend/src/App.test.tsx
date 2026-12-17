@@ -775,16 +775,8 @@ describe('App 모니터링 경고', () => {
 
     renderApp()
 
-    expect(
-      await screen.findByRole('heading', {
-        name: '현재 경고 없음',
-      }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        '서버, Docker, NAS 상태가 정상입니다.',
-      ),
-    ).toBeInTheDocument()
+    const summary = await screen.findByText('경고 없음')
+    expect(summary.closest('details')).not.toHaveAttribute('open')
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/monitoring/alerts',
       { credentials: 'include' },
@@ -807,11 +799,10 @@ describe('App 모니터링 경고', () => {
 
     renderApp()
 
-    expect(
-      await screen.findByRole('heading', {
-        name: '확인이 필요한 항목이 있습니다',
-      }),
-    ).toBeInTheDocument()
+    const summary = await screen.findByText('경고 1건')
+    expect(summary.closest('details')).not.toHaveAttribute('open')
+    fireEvent.click(summary)
+    expect(summary.closest('details')).toHaveAttribute('open')
     expect(
       screen.getByText('디스크 사용률 경고'),
     ).toBeInTheDocument()
@@ -834,15 +825,14 @@ describe('App 모니터링 경고', () => {
 
     renderApp()
 
-    expect(
-      await screen.findByRole('heading', {
-        name: '즉시 확인이 필요합니다',
-      }),
-    ).toBeInTheDocument()
+    const summary = await screen.findByText('위험 경고 1건')
+    expect(summary.closest('details')).not.toHaveAttribute('open')
+    fireEvent.click(summary)
+    expect(summary.closest('details')).toHaveAttribute('open')
     expect(
       screen.getByText('Docker 컨테이너 비정상'),
     ).toBeInTheDocument()
-    expect(screen.getByText('CRITICAL')).toBeInTheDocument()
+    expect(screen.getByText('backend 컨테이너가 비정상 상태입니다.')).toBeInTheDocument()
   })
 })
 
