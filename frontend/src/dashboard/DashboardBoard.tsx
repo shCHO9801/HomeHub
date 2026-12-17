@@ -3,10 +3,15 @@ import DashboardDeviceKey from '../devices/DashboardDeviceKey'
 import {deviceStatuses, useDevices} from '../devices/useDevices'
 import {getDashboardBoard, isShortcutUrl, saveDashboardBoard, type BoardTile} from './api'
 import DashboardBoardEditor from './DashboardBoardEditor'
+import WidgetLayoutPreview, {type PreviewWidget} from './WidgetLayoutPreview'
 
 const buttonClass = 'rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium disabled:opacity-50'
 
-export default function DashboardBoard() {
+export default function DashboardBoard({previewing, onPreviewChange, monitoringWidgets}: {
+    previewing: boolean
+    onPreviewChange: (previewing: boolean) => void
+    monitoringWidgets: PreviewWidget[]
+}) {
     const {devices, failed: devicesFailed, refresh} = useDevices()
     const [saved, setSaved] = useState<BoardTile[] | null | undefined>()
     const [loadFailed, setLoadFailed] = useState(false)
@@ -37,12 +42,15 @@ export default function DashboardBoard() {
                 <h2 className="text-sm font-semibold">내 보드</h2>
                 {!editing && (
                     <div className="flex gap-2">
-                        <button type="button" className={buttonClass} onClick={refresh} disabled={devices === null && !devicesFailed}>
+                        <button type="button" className={buttonClass} onClick={() => onPreviewChange(!previewing)}>
+                            {previewing ? '미리보기 닫기' : '위젯 배치 미리보기'}
+                        </button>
+                        {!previewing && <button type="button" className={buttonClass} onClick={refresh} disabled={devices === null && !devicesFailed}>
                             상태 새로고침
-                        </button>
-                        <button type="button" className={buttonClass} disabled={!boardReady || devices === null} onClick={() => setEditing(true)}>
+                        </button>}
+                        {!previewing && <button type="button" className={buttonClass} disabled={!boardReady || devices === null} onClick={() => setEditing(true)}>
                             보드 편집
-                        </button>
+                        </button>}
                     </div>
                 )}
             </div>
@@ -56,7 +64,36 @@ export default function DashboardBoard() {
                 </div>
             )}
             {devicesFailed && <p role="alert" className="mb-2 text-xs">장비 목록을 불러오지 못했습니다.</p>}
-            {editing ? (
+            {previewing ? (
+                <WidgetLayoutPreview widgets={[
+                    ...monitoringWidgets,
+                    ...visibleTiles.map((tile, index): PreviewWidget => {
+                        if (tile.type === 'LINK') {
+                            return {
+                                id: `link-${index}`,
+                                title: tile.label,
+                                widths: [1, 2],
+                                content: (width) => width === 1 ? <span aria-hidden="true" className="text-teal-700">↗</span>
+                                    : <p className="truncate text-xs text-slate-600">{new URL(tile.url).hostname}</p>,
+                            }
+                        }
+
+                        const device = devicesById.get(tile.deviceId)!
+                        const status = deviceStatuses[device.status] ?? deviceStatuses.UNKNOWN
+                        return {
+                            id: `device-${index}`,
+                            title: device.name,
+                            widths: [1, 2],
+                            content: (width) => (
+                                <span className="flex items-center gap-1.5 text-xs text-slate-600">
+                                    <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${status.dotClass}`}/>
+                                    {width === 2 ? status.label : <span className="sr-only">{status.label}</span>}
+                                </span>
+                            ),
+                        }
+                    }),
+                ]}/>
+            ) : editing ? (
                 <DashboardBoardEditor
                     initialTiles={visibleTiles}
                     devices={devices ?? []}

@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react'
 import {Link} from 'react-router'
 import DashboardBoard from '../dashboard/DashboardBoard'
+import type {PreviewWidget} from '../dashboard/WidgetLayoutPreview'
 import MonitoringAlertPanel from '../monitoring/MonitoringAlertPanel'
 import type {ServerStatusResponse} from '../monitoring/api'
 import {formatUptime} from '../monitoring/format'
@@ -98,6 +99,7 @@ function DetailPanel({title, onClose, children}: {title: string; onClose: () => 
 export default function DashboardOverview(props: Props) {
     const [nas, setNas] = useState<SynologyStorageResponse | null | undefined>()
     const [detail, setDetail] = useState<Detail | null>(null)
+    const [previewing, setPreviewing] = useState(false)
 
     useEffect(() => {
         let active = true
@@ -117,11 +119,62 @@ export default function DashboardOverview(props: Props) {
         : `실행 ${props.runningContainers}/${props.totalContainers} · 이상 ${props.problemContainers}`
     const portSummary = props.portsLoading ? '확인 중…' : props.portsFailed ? '조회 실패' : `${props.portCount}개 바인딩 · 검색`
 
+    const monitoringWidgets: PreviewWidget[] = [
+        {
+            id: 'server',
+            title: '미니 PC',
+            widths: [2, 4],
+            content: (width) => (
+                <>
+                    <Status healthy={online}>{loading ? '확인 중…' : online ? '서버 온라인' : '상태 확인 불가'}</Status>
+                    <dl className="grid gap-0.5">
+                        <Meter kind="cpu" label="CPU" value={online ? server.cpuUsagePercent : null}/>
+                        {width === 4 && <Meter kind="memory" label="메모리" value={online ? server.memory?.usagePercent : null}/>}
+                        {width === 4 && <Meter kind="storage" label="디스크" value={online ? server.disk?.usagePercent : null}/>}
+                    </dl>
+                </>
+            ),
+        },
+        {
+            id: 'nas',
+            title: 'NAS',
+            widths: [4, 2],
+            content: (width) => (
+                <>
+                    <Status healthy={nasHealthy}>
+                        {nas === undefined ? '확인 중…' : nas?.stale ? '이전 수집값' : nasHealthy ? '응답 정상' : '상태 확인 불가'}
+                    </Status>
+                    <dl className="grid gap-0.5">
+                        {width === 4 && <Meter kind="cpu" label="CPU" value={nas?.system?.cpuUsagePercent}/>}
+                        {width === 4 && <Meter kind="memory" label="메모리" value={nas?.system?.memoryUsagePercent}/>}
+                        <Meter kind="storage" label={volume?.name ?? '볼륨'} value={volume?.usagePercent}/>
+                    </dl>
+                </>
+            ),
+        },
+        ...([
+            ['docker', dockerSummary, '컨테이너 목록과 상태'],
+            ['services', '서비스 상세', '서비스 응답 상태와 지연 시간'],
+            ['incidents', '장애 상세', '외부 접속 장애와 수집 공백'],
+        ] as const).map(([id, summary, description]): PreviewWidget => ({
+            id,
+            title: detailLabels[id],
+            widths: [2, 4],
+            content: (width) => <p className="text-xs text-slate-600">{summary}{width === 4 && <><br/>{description}</>}</p>,
+        })),
+        {
+            id: 'ports',
+            title: '포트',
+            widths: [1, 2],
+            content: (width) => <p className="text-xs text-slate-600">{width === 1 ? '검색' : portSummary}</p>,
+        },
+    ]
+
     return (
         <div className="mx-auto grid max-w-6xl gap-5">
             <MonitoringAlertPanel/>
 
-            <div className="grid gap-3 md:grid-cols-2">
+            {!previewing && <div className="grid gap-3 md:grid-cols-2">
                 <button type="button" aria-haspopup="dialog" className={`${tileClass} px-3 py-2.5 sm:px-4`} onClick={() => setDetail('server')}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-semibold">미니 PC</span>
@@ -152,11 +205,15 @@ export default function DashboardOverview(props: Props) {
                         {storageWarning ? '저장소 상태 확인 필요' : nas?.system?.temperatureCelsius != null ? `시스템 온도 ${nas.system.temperatureCelsius}°C` : '저장소 상세 보기'}
                     </p>
                 </button>
-            </div>
+            </div>}
 
-            <DashboardBoard/>
+            <DashboardBoard
+                previewing={previewing}
+                onPreviewChange={setPreviewing}
+                monitoringWidgets={monitoringWidgets}
+            />
 
-            <nav aria-label="홈 모니터링" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {!previewing && <nav aria-label="홈 모니터링" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 {([
                     ['docker', dockerSummary],
                     ['ports', portSummary],
@@ -170,7 +227,7 @@ export default function DashboardOverview(props: Props) {
                         <span className="mt-1 block text-xs text-slate-600">{summary}</span>
                     </button>
                 ))}
-            </nav>
+            </nav>}
             {props.isAdmin && (
                 <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
                     <Link className="font-medium text-teal-800 hover:underline" to="/admin/devices">장비 관리</Link>

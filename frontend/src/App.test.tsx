@@ -819,6 +819,28 @@ it('홈 보드의 타일 순서를 저장하고 다시 열면 같은 순서로 �
   expect(screen.getByRole('link', {name: /DSM/})).toBeInTheDocument()
 })
 
+it('위젯 크기와 순서를 미리보기에서 바꿔도 저장 요청은 보내지 않는다', async () => {
+  const fetchMock = mockAuthenticatedDashboard(normalAlertSummary)
+  renderApp()
+  fireEvent.click(await screen.findByRole('button', {name: '위젯 배치 미리보기'}))
+
+  const grid = within(screen.getByRole('list', {name: '미리보기 위젯'}))
+  const resize = grid.getByRole('combobox', {name: '미니 PC 크기'})
+  fireEvent.change(resize, {target: {value: '4'}})
+  expect(resize.closest('li')).toHaveClass('col-span-4')
+  fireEvent.click(screen.getByRole('button', {name: 'NAS 앞으로'}))
+  expect(grid.getAllByRole('listitem')[0]).toHaveTextContent('NAS')
+
+  fireEvent.click(screen.getByRole('button', {name: 'NAS 미리보기에서 제거'}))
+  expect(grid.queryByRole('heading', {name: 'NAS'})).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', {name: 'NAS'}))
+  expect(grid.getByRole('heading', {name: 'NAS'})).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', {name: '미리보기 닫기'}))
+  expect(screen.queryByRole('list', {name: '미리보기 위젯'})).not.toBeInTheDocument()
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+})
+
 describe('App 모니터링 경고', () => {
   it('경고가 없으면 현재 상태가 정상임을 표시한다', async () => {
     const fetchMock = mockAuthenticatedDashboard(
