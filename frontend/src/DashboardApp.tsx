@@ -154,28 +154,6 @@ function DashboardApp({
         loadServerStatus,
     ])
 
-    const serverDetail = (
-        <div className="space-y-4">
-            <ServerMonitoringPanel
-                errorMessage={monitoringError}
-                isLoading={isMonitoringLoading}
-                isRefreshing={isMonitoringRefreshing}
-                onRefresh={() => void loadServerStatus(true)}
-                serverStatus={serverStatus}
-            />
-            <MonitoringHistoryPanel/>
-        </div>
-    )
-    const dockerDetail = <DockerContainerPanel containers={dockerContainers} errorMessage={dockerError} isLoading={isDockerLoading}/>
-    const portsDetail = <PortInventoryPanel ports={ports} errorMessage={portError} isLoading={isPortLoading}/>
-    const nasDetail = (
-        <div className="space-y-4">
-            <NasStoragePage/>
-            <NasMonitoringHistoryPanel/>
-            <NasIncidentPanel/>
-        </div>
-    )
-
     return (
         <Routes>
             <Route
@@ -186,39 +164,66 @@ function DashboardApp({
                     />
                 }
             >
-                <Route index element={
-                    <DashboardOverview
-                        server={serverStatus}
-                        loading={isMonitoringLoading}
-                        error={monitoringError}
-                        runningContainers={dockerContainers.filter(({state}) => state === 'RUNNING').length}
-                        totalContainers={dockerContainers.length}
-                        problemContainers={dockerContainers.filter(({state}) => state === 'UNHEALTHY').length}
-                        dockerLoading={isDockerLoading}
-                        dockerFailed={dockerError !== null}
-                        portCount={ports.length}
-                        portsLoading={isPortLoading}
-                        portsFailed={portError !== null}
-                        isAdmin={currentUser.role === 'ADMIN'}
-                        details={{
-                            server: serverDetail,
-                            nas: nasDetail,
-                            docker: dockerDetail,
-                            ports: portsDetail,
-                            services: <ServiceHealthPanel/>,
-                            incidents: <IncidentOverviewPanel/>,
-                        }}
-                    />
-                }/>
+                <Route index element={<DashboardOverview server={serverStatus} loading={isMonitoringLoading} error={monitoringError}/>}/>
+
                 <Route path="server" element={<ServerLayout/>}>
-                    <Route index element={<div className="space-y-4">{serverDetail}<ServiceHealthPanel/></div>}/>
-                    <Route path="docker" element={dockerDetail}/>
-                    <Route path="ports" element={portsDetail}/>
+                <Route
+                    index
+                    element={
+                        <div className="space-y-6">
+                            <ServerMonitoringPanel
+                                errorMessage={monitoringError}
+                                isLoading={isMonitoringLoading}
+                                isRefreshing={isMonitoringRefreshing}
+                                onRefresh={() => {
+                                    void loadServerStatus(true)
+                                }}
+                                serverStatus={serverStatus}
+                            />
+
+                            <ServiceHealthPanel/>
+                            <MonitoringHistoryPanel/>
+                        </div>
+                    }
+                />
+
+                <Route
+                    path="docker"
+                    element={
+                        <DockerContainerPanel
+                            containers={dockerContainers}
+                            errorMessage={dockerError}
+                            isLoading={isDockerLoading}
+                        />
+                    }
+                />
+
+                <Route
+                    path="ports"
+                    element={
+                        <PortInventoryPanel
+                            errorMessage={portError}
+                            isLoading={isPortLoading}
+                            ports={ports}
+                        />
+                    }
+                />
+
                 </Route>
 
                 <Route path="docker" element={<Navigate replace to="/server/docker"/>}/>
                 <Route path="ports" element={<Navigate replace to="/server/ports"/>}/>
-                <Route path="nas" element={nasDetail}/>
+                <Route
+                    path="nas"
+                    element={
+                        <div className="space-y-6">
+                            <NasStoragePage/>
+                            <NasMonitoringHistoryPanel/>
+                            <NasIncidentPanel/>
+                        </div>
+                    }
+                />
+
                 <Route path="incidents" element={<IncidentOverviewPanel/>}/>
                 <Route path="devices" element={<DevicesPage/>}/>
                 <Route
