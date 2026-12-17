@@ -18,7 +18,7 @@ const sourceLabels: Record<MonitoringAlertSource, string> = {
     NAS: 'NAS',
 }
 
-function MonitoringAlertPanel() {
+function MonitoringAlertPanel({compact = false}: {compact?: boolean}) {
     const [summary, setSummary] =
         useState<MonitoringAlertSummaryResponse | null>(null)
     const [isLoading, setIsLoading] = useState(true)
@@ -70,7 +70,7 @@ function MonitoringAlertPanel() {
     if (isLoading) {
         return (
             <section
-                className="rounded-2xl border border-slate-200 bg-white p-6"
+                className={`rounded-2xl border border-slate-200 bg-white ${compact ? "p-3 text-sm" : "p-6"}`}
                 role="status"
             >
                 모니터링 경고를 확인하는 중…
@@ -80,7 +80,7 @@ function MonitoringAlertPanel() {
 
     if (!summary) {
         return (
-            <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
+            <section className={`rounded-2xl border border-amber-200 bg-amber-50 ${compact ? "p-3" : "p-6"}`}>
                 <p className="text-sm text-amber-900">
                     {errorMessage ??
                         '모니터링 경고를 불러오지 못했습니다.'}
@@ -102,7 +102,7 @@ function MonitoringAlertPanel() {
 
     return (
         <section
-            className={`rounded-2xl border p-6 ${
+            className={`rounded-2xl border ${compact ? "px-4 py-3" : "p-6"} ${
                 isNormal
                     ? 'border-emerald-200 bg-emerald-50'
                     : isCritical
@@ -124,20 +124,16 @@ function MonitoringAlertPanel() {
                             }`}
                         />
 
-                        <p className="font-mono text-xs tracking-[0.14em] text-slate-600 uppercase">
-                            Monitoring alerts
-                        </p>
+                        <h2 className={compact ? 'text-sm font-semibold' : 'text-xl font-semibold'}>
+                            {isNormal
+                                ? '현재 경고 없음'
+                                : isCritical
+                                    ? '즉시 확인이 필요합니다'
+                                    : '확인이 필요한 항목이 있습니다'}
+                        </h2>
                     </div>
 
-                    <h2 className="mt-2 text-xl font-semibold tracking-tight">
-                        {isNormal
-                            ? '현재 경고 없음'
-                            : isCritical
-                                ? '즉시 확인이 필요합니다'
-                                : '확인이 필요한 항목이 있습니다'}
-                    </h2>
-
-                    <p className="mt-2 text-sm text-slate-600">
+                    <p className={compact ? "mt-1 text-xs text-slate-600" : "mt-2 text-sm text-slate-600"}>
                         {isNormal
                             ? '서버, Docker, NAS 상태가 정상입니다.'
                             : `경고 ${summary.alerts.length}건이 감지됐습니다.`}
@@ -188,7 +184,7 @@ function MonitoringAlertPanel() {
                 </ul>
             )}
 
-            <p className="mt-4 text-right text-xs text-slate-500">
+            <p className={`text-right text-xs text-slate-500 ${compact ? "mt-1" : "mt-4"}`}>
                 확인 시각 {formatCollectedAt(summary.checkedAt)}
             </p>
         </section>

@@ -8,7 +8,7 @@ const deviceStatuses = {
     UNKNOWN: {label: '상태 확인 불가', dotClass: 'bg-slate-300'},
 } satisfies Record<DeviceResponse['status'], {label: string; dotClass: string}>
 
-export default function DevicesPage() {
+export default function DevicesPage({compact = false}: {compact?: boolean}) {
     const [devices, setDevices] = useState<DeviceResponse[] | null>(null)
     const [failed, setFailed] = useState(false)
     const [refreshCount, setRefreshCount] = useState(0)
@@ -34,9 +34,9 @@ export default function DevicesPage() {
     }, [refreshCount])
 
     return (
-        <section className="mx-auto max-w-3xl">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-xl font-semibold">내 장비</h2>
+        <section className={compact ? "min-w-0" : "mx-auto max-w-3xl"}>
+            <div className={`flex flex-wrap items-center justify-between gap-3 ${compact ? "mb-2" : "mb-5"}`}>
+                <h2 className={compact ? "text-sm font-semibold" : "text-xl font-semibold"}>내 장비</h2>
                 <button
                     type="button"
                     disabled={devices === null && !failed}
@@ -58,12 +58,12 @@ export default function DevicesPage() {
             ) : devices.length === 0 ? (
                 <p>접근할 수 있는 장비가 없습니다.</p>
             ) : (
-                <ul className="grid gap-3 sm:grid-cols-2">
+                <ul className={`grid gap-3 ${compact ? "grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-2"}`}>
                     {devices.map((device) => {
                         const status = deviceStatuses[device.status] ?? deviceStatuses.UNKNOWN
 
                         return (
-                            <li key={device.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+                            <li key={device.id} className={`flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white ${compact ? "p-3" : "p-4"}`}>
                                 <div className="min-w-0">
                                     <p className="font-medium wrap-break-word">{device.name}</p>
                                     <span className="mt-1 inline-flex items-center gap-2 text-sm text-slate-600">
