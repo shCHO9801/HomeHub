@@ -7,7 +7,8 @@ export type BoardWidget = {
     id: string
     title: string
     defaultTile?: Extract<BoardTile, {type: 'WIDGET'}>
-    catalogOnly?: boolean
+    headerRight?: ReactNode
+    face?: (width: WidgetWidth) => ReactNode
     widths: readonly WidgetWidth[]
     content: (width: WidgetWidth) => ReactNode
 }

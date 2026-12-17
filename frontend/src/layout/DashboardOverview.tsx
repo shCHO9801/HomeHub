@@ -43,14 +43,14 @@ function Meter({label, value, kind}: {label: string; value?: number | null; kind
     const usage = value != null && Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : null
 
     return (
-        <div className="grid min-w-0 gap-0.5">
-            <dt className="truncate text-[10px] font-medium text-slate-700" title={label}>{label}</dt>
+        <div className="grid min-w-0 grid-cols-[2.6rem_minmax(0,1fr)] items-center gap-1.5">
+            <dt className="truncate text-[10px] leading-3 font-medium text-slate-700" title={label}>{label}</dt>
             <dd className="min-w-0">
                 <span className="sr-only">{usage === null ? '수집값 없음' : `${usage.toFixed(1)}%`}</span>
                 {usage === null ? (
-                    <div aria-hidden="true" className="h-1.5 rounded-full border border-dashed border-slate-300"/>
+                    <div aria-hidden="true" className="h-1 rounded-full border border-dashed border-slate-300"/>
                 ) : (
-                    <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-slate-200">
+                    <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-slate-200">
                         <div className={`h-full rounded-full ${meterColors[kind]}`} style={{width: `${usage}%`}}/>
                     </div>
                 )}
@@ -77,9 +77,9 @@ function ResourceDonut({label, value, color}: {label: string; value?: number | n
 
 function Status({healthy, children}: {healthy: boolean; children: ReactNode}) {
     return (
-        <span className="inline-flex items-center gap-1.5 text-xs text-slate-700">
-            <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${healthy ? 'bg-emerald-600' : 'bg-slate-400'}`}/>
-            {children}
+        <span className="inline-flex min-w-0 items-center gap-1 text-[9px] leading-none text-slate-700 sm:text-xs">
+            <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${healthy ? 'bg-emerald-600' : 'bg-slate-400'}`}/>
+            <span className="truncate">{children}</span>
         </span>
     )
 }
@@ -153,15 +153,20 @@ export default function DashboardOverview(props: Props) {
                 title,
                 widths: [2],
                 defaultTile: {type: 'WIDGET', widget: kind},
-                content: () => (
+                headerRight: (
                     <>
-                        <Status healthy={healthy}>{warning ?? status}</Status>
-                        <dl className="grid grid-cols-3 gap-1.5">
-                            {resources.map(({label, kind: meterKind}, index) => (
-                                <Meter key={meterKind} kind={meterKind} label={label} value={values[index]}/>
-                            ))}
-                        </dl>
+                        <Status healthy={healthy}>{status}</Status>
+                        {warning && <span className="sr-only">{warning}</span>}
                     </>
+                ),
+                content: () => (
+                    <dl className="grid gap-0.5" title={warning ?? undefined}>
+                        {resources.map(({label, kind: meterKind}, index) => (
+                            <Meter key={meterKind} kind={meterKind}
+                                label={meterKind === 'storage' ? kind === 'SERVER' ? '디스크' : '볼륨' : label}
+                                value={values[index]}/>
+                        ))}
+                    </dl>
                 ),
             },
             ...resources.map(({metric, label, color}, index): BoardWidget => ({

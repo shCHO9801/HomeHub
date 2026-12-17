@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type SubmitEvent} from 'react'
 import {createPortal} from 'react-dom'
+import WidgetFace from './WidgetFace'
 import {isShortcutUrl, MAX_BOARD_TILES, type WidgetWidth} from './api'
 import {canPlace, columnCount, gridClass, maxRows, position, type BoardEntry, type Placement, type Widget} from './boardLayout'
 
@@ -160,7 +161,7 @@ export default function WidgetLayoutEditor({widgets, initial, onSave, onCancel, 
 
     return (
         <fieldset aria-label="보드 배치 편집" disabled={saving} className="grid min-w-0 max-w-3xl gap-3 [overflow-anchor:none]">
-            <p className="text-xs text-slate-600">타일 상단을 잡아 옮기거나, 타일을 누른 뒤 빈칸을 선택하세요.</p>
+            <p className="text-xs text-slate-600">타일을 끌거나, 타일을 누른 뒤 빈칸을 선택하세요.</p>
             <div className="flex gap-2">
                 <button type="button" className={buttonClass} aria-expanded={libraryOpen}
                     onClick={() => setLibraryOpen(!libraryOpen)}>위젯 추가</button>
@@ -170,20 +171,15 @@ export default function WidgetLayoutEditor({widgets, initial, onSave, onCancel, 
                     <button type="button" className={`${buttonClass} justify-self-start`} disabled={isFull}
                         onClick={() => setLinkForm({label: '', url: ''})}>링크 추가</button>
                     {missing.length === 0 && <p className="text-xs text-slate-600">추가할 위젯이 없습니다.</p>}
-                    <ul className="grid max-h-48 grid-cols-2 gap-2 overflow-y-auto overscroll-contain sm:grid-cols-3">
+                    <ul className="@container grid grid-cols-4 gap-1.5">
                         {missing.map((widget) => widget.widths.map((width) => (
-                            <li key={`${widget.id}-${width}`} className="flex min-w-0 items-stretch rounded-lg border border-slate-300 bg-white">
-                                <button type="button" className="min-w-0 flex-1 truncate px-2 py-1.5 text-left text-xs"
-                                    disabled={isFull} aria-label={`${widget.title} ${width}×1 가져오기`}
-                                    onClick={() => {
-                                        setPending({id: widget.id, width})
-                                        setMessage('')
-                                    }}>
-                                    {widget.title} <span className="text-slate-500">{width}×1</span>
+                            <li key={`${widget.id}-${width}`} style={{gridColumn: `span ${width}`}} className="min-w-0">
+                                <button type="button" disabled={isFull} aria-label={`${widget.title} ${width}×1 가져오기`}
+                                    className="dashboard-widget-preview grid w-full min-w-0 touch-none cursor-grab content-start gap-0.5 overflow-hidden rounded-xl border border-slate-300 bg-white p-1.5 text-left select-none focus-visible:outline-2 focus-visible:outline-teal-700 active:cursor-grabbing disabled:opacity-50"
+                                    {...dragControls({id: widget.id, width})}>
+                                    <WidgetFace widget={widget} width={width}/>
                                 </button>
-                                <button type="button" aria-label={`${widget.title} ${width}×1 끌기`} disabled={isFull}
-                                    className="min-h-9 shrink-0 touch-none cursor-grab border-l border-slate-200 px-2 text-xs select-none"
-                                    {...dragControls({id: widget.id, width})}>⠿</button>
+                                <p aria-hidden="true" className="mt-0.5 text-center text-[10px] text-slate-500">{width}×1</p>
                             </li>
                         )))}
                     </ul>
@@ -253,15 +249,13 @@ export default function WidgetLayoutEditor({widgets, initial, onSave, onCancel, 
                 {active.map((entry) => {
                     const widget = catalog.get(entry.id)!
                     return (
-                        <li key={entry.id} style={position(entry.cell, entry.width)}
-                            className={`z-10 grid min-w-0 content-start gap-1 rounded-xl border bg-white p-2 shadow-sm ${pending?.id === entry.id ? 'border-teal-600 ring-1 ring-teal-600' : 'border-slate-200'}`}>
+                        <li key={entry.id} style={position(entry.cell, entry.width)} className="z-10 min-w-0">
                             <button type="button" title={widget.title} aria-label={`${widget.title} 이동`}
                                 aria-pressed={pending?.id === entry.id}
-                                className="min-w-0 touch-none cursor-grab truncate rounded-md bg-slate-100 px-1 py-1 text-left text-xs font-semibold select-none active:cursor-grabbing"
+                                className={`grid size-full min-w-0 touch-none cursor-grab content-start gap-0.5 overflow-hidden rounded-xl border bg-white p-1.5 text-left select-none shadow-sm focus-visible:outline-2 focus-visible:outline-teal-700 active:cursor-grabbing ${pending?.id === entry.id ? 'border-teal-600 ring-1 ring-teal-600' : 'border-slate-200'}`}
                                 {...dragControls(entry)}>
-                                {widget.title}
+                                <WidgetFace widget={widget} width={entry.width}/>
                             </button>
-                            {widget.content(entry.width)}
                         </li>
                     )
                 })}
@@ -269,8 +263,7 @@ export default function WidgetLayoutEditor({widgets, initial, onSave, onCancel, 
             {dragged && createPortal(
                 <div aria-hidden="true" className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl border border-teal-500 bg-white/95 p-2 text-xs shadow-lg"
                     style={{left: dragged.x, top: dragged.y, width: dragged.size, minHeight: (dragged.size + 6) / dragged.width - 6}}>
-                    <p className="truncate font-semibold">{catalog.get(dragged.id)?.title}</p>
-                    {catalog.get(dragged.id)?.content(dragged.width)}
+                    <WidgetFace widget={catalog.get(dragged.id)!} width={dragged.width}/>
                 </div>,
                 document.body,
             )}

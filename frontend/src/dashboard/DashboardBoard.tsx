@@ -4,6 +4,7 @@ import {deviceStatuses, useDevices} from '../devices/useDevices'
 import {getDashboardBoard, isShortcutUrl, saveDashboardBoard, type BoardTile, type WidgetKind} from './api'
 import {gridClass, initialLayout, position, type BoardEntry, type BoardWidget, type Placement} from './boardLayout'
 import WidgetLayoutEditor from './WidgetLayoutEditor'
+import WidgetFace from './WidgetFace'
 
 const buttonClass = 'rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium disabled:opacity-50'
 
@@ -54,12 +55,8 @@ export default function DashboardBoard({monitoringWidgets, onWidgetOpen}: {
                 title: device.name,
                 widths: [1, 2],
                 tile,
-                content: (width) => (
-                    <span className="flex items-center gap-1.5 text-xs text-slate-600">
-                        <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${status.dotClass}`}/>
-                        {width === 2 ? status.label : <span className="sr-only">{status.label}</span>}
-                    </span>
-                ),
+                content: () => null,
+                face: (width) => <DashboardDeviceKey device={device} status={status} wide={width === 2} preview/>,
             }
         }
 
@@ -175,12 +172,7 @@ export default function DashboardBoard({monitoringWidgets, onWidgetOpen}: {
                                 )
                             }
 
-                            const content = (
-                                <>
-                                    <span className="truncate text-xs font-semibold" title={widget.title}>{widget.title}</span>
-                                    {widget.content(width)}
-                                </>
-                            )
+                            const content = <WidgetFace widget={widget} width={width}/>
 
                             return (
                                 <li key={id} style={position(cell, width)} className="min-w-0">
