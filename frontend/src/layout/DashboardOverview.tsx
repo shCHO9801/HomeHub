@@ -42,15 +42,21 @@ const meterColors = {
 }
 
 function Meter({label, value, kind}: {label: string; value?: number | null; kind: keyof typeof meterColors}) {
+    const usage = value != null && Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : null
+
     return (
-        <div className="min-w-0">
-            <dt className="text-xs text-slate-600">{label}</dt>
-            <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-slate-950 sm:text-lg">
-                {value == null ? '—' : `${value.toFixed(1)}%`}
+        <div className="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2">
+            <dt className="truncate text-xs font-medium text-slate-700" title={label}>{label}</dt>
+            <dd className="min-w-0">
+                <span className="sr-only">{usage === null ? '수집값 없음' : `${usage.toFixed(1)}%`}</span>
+                {usage === null ? (
+                    <div aria-hidden="true" className="h-1.5 rounded-full border border-dashed border-slate-300"/>
+                ) : (
+                    <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-slate-200">
+                        <div className={`h-full rounded-full ${meterColors[kind]}`} style={{width: `${usage}%`}}/>
+                    </div>
+                )}
             </dd>
-            <div aria-hidden="true" className="mt-2 h-1 overflow-hidden rounded-full bg-slate-200">
-                <div className={`h-full rounded-full ${meterColors[kind]}`} style={{width: `${Math.min(100, Math.max(0, value ?? 0))}%`}}/>
-            </div>
         </div>
     )
 }
@@ -116,33 +122,33 @@ export default function DashboardOverview(props: Props) {
             <MonitoringAlertPanel/>
 
             <div className="grid gap-3 md:grid-cols-2">
-                <button type="button" aria-haspopup="dialog" className={`${tileClass} p-4`} onClick={() => setDetail('server')}>
+                <button type="button" aria-haspopup="dialog" className={`${tileClass} px-3 py-2.5 sm:px-4`} onClick={() => setDetail('server')}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-semibold">미니 PC</span>
                         <Status healthy={online}>{loading ? '확인 중…' : online ? '서버 온라인' : '상태 확인 불가'}</Status>
                     </div>
-                    <dl className="mt-4 grid grid-cols-3 gap-3">
+                    <dl className="mt-2 grid gap-0.5">
                         <Meter kind="cpu" label="CPU" value={online ? server.cpuUsagePercent : null}/>
                         <Meter kind="memory" label="메모리" value={online ? server.memory?.usagePercent : null}/>
                         <Meter kind="storage" label="디스크" value={online ? server.disk?.usagePercent : null}/>
                     </dl>
-                    <p className="mt-3 text-xs text-slate-600">
+                    <p className="mt-1.5 text-xs text-slate-600">
                         {error ?? (online && server.uptimeSeconds != null ? `가동 ${formatUptime(server.uptimeSeconds)}` : '자원 상세 보기')}
                     </p>
                 </button>
-                <button type="button" aria-haspopup="dialog" className={`${tileClass} p-4`} onClick={() => setDetail('nas')}>
+                <button type="button" aria-haspopup="dialog" className={`${tileClass} px-3 py-2.5 sm:px-4`} onClick={() => setDetail('nas')}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-semibold">NAS</span>
                         <Status healthy={nasHealthy}>
                             {nas === undefined ? '확인 중…' : nas?.stale ? '마지막 정상 수집값' : nasHealthy ? '응답 정상' : '상태 확인 불가'}
                         </Status>
                     </div>
-                    <dl className="mt-4 grid grid-cols-3 gap-3">
+                    <dl className="mt-2 grid gap-0.5">
                         <Meter kind="cpu" label="CPU" value={nas?.system?.cpuUsagePercent}/>
                         <Meter kind="memory" label="메모리" value={nas?.system?.memoryUsagePercent}/>
                         <Meter kind="storage" label={volume?.name ?? '볼륨'} value={volume?.usagePercent}/>
                     </dl>
-                    <p className="mt-3 text-xs text-slate-600">
+                    <p className="mt-1.5 text-xs text-slate-600">
                         {storageWarning ? '저장소 상태 확인 필요' : nas?.system?.temperatureCelsius != null ? `시스템 온도 ${nas.system.temperatureCelsius}°C` : '저장소 상세 보기'}
                     </p>
                 </button>
