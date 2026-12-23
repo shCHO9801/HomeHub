@@ -1,0 +1,16 @@
+services:
+  backend:
+    environment:
+      CALENDAR_DB_ENABLED: "${CALENDAR_DB_ENABLED:-false}"
+      CALENDAR_DB_URL: "${CALENDAR_DB_URL:-jdbc:postgresql://memory-events-postgres:5432/memory_calendar}"
+      CALENDAR_DB_USERNAME: "${CALENDAR_DB_USERNAME:-}"
+      CALENDAR_DB_PASSWORD: "${CALENDAR_DB_PASSWORD:-}"
+    networks:
+      - default
+      - calendar
+
+networks:
+  default: {}
+  calendar:
+    external: true
+    name: memory-calendar_default

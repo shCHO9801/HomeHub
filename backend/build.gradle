@@ -58,6 +58,7 @@ dependencies {
 	implementation 'org.snmp4j:snmp4j:3.13.2'
 
 	runtimeOnly 'org.mariadb.jdbc:mariadb-java-client'
+	runtimeOnly 'org.postgresql:postgresql'
 
 	compileOnly 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok'
